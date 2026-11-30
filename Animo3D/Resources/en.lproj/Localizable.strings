@@ -287,3 +287,11 @@
 "The GIF couldn't be saved. Check available storage and try again. Your video is unchanged." = "The GIF couldn't be saved. Check available storage and try again. Your video is unchanged.";
 "The GIF couldn't be created. Your video is unchanged. Please try again." = "The GIF couldn't be created. Your video is unchanged. Please try again.";
 "Cancel GIF export" = "Cancel GIF export";
+
+/* Safe music import */
+"Could not import music" = "Could not import music";
+"Choose an MP3, M4A, WAV, or AAC audio file. Your existing music is unchanged." = "Choose an MP3, M4A, WAV, or AAC audio file. Your existing music is unchanged.";
+"This file doesn't contain readable audio. Your existing music is unchanged. Choose another file." = "This file doesn't contain readable audio. Your existing music is unchanged. Choose another file.";
+"Please wait for the current music import to finish." = "Please wait for the current music import to finish.";
+"There is not enough free space to import this music. Your existing music is unchanged. Free up storage and try again." = "There is not enough free space to import this music. Your existing music is unchanged. Free up storage and try again.";
+"The music couldn't be imported. Your existing music is unchanged. Check file access and available storage, then try again." = "The music couldn't be imported. Your existing music is unchanged. Check file access and available storage, then try again.";

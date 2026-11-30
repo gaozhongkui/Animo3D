@@ -279,3 +279,11 @@
 "The GIF couldn't be saved. Check available storage and try again. Your video is unchanged." = "GIFを保存できませんでした。空き容量を確認して、もう一度お試しください。元の動画は変更されていません。";
 "The GIF couldn't be created. Your video is unchanged. Please try again." = "GIFを作成できませんでした。元の動画は変更されていません。もう一度お試しください。";
 "Cancel GIF export" = "GIFの書き出しをキャンセル";
+
+/* Safe music import */
+"Could not import music" = "音楽を読み込めませんでした";
+"Choose an MP3, M4A, WAV, or AAC audio file. Your existing music is unchanged." = "MP3、M4A、WAV、AAC形式の音声ファイルを選択してください。既存の音楽は変更されていません。";
+"This file doesn't contain readable audio. Your existing music is unchanged. Choose another file." = "このファイルには読み取れる音声が含まれていません。既存の音楽は変更されていません。別のファイルを選択してください。";
+"Please wait for the current music import to finish." = "現在の音楽の読み込みが完了するまでお待ちください。";
+"There is not enough free space to import this music. Your existing music is unchanged. Free up storage and try again." = "この音楽を読み込むための空き容量が不足しています。既存の音楽は変更されていません。空き容量を増やして、もう一度お試しください。";
+"The music couldn't be imported. Your existing music is unchanged. Check file access and available storage, then try again." = "音楽を読み込めませんでした。既存の音楽は変更されていません。ファイルへのアクセスと空き容量を確認して、もう一度お試しください。";

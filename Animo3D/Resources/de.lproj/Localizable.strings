@@ -279,3 +279,11 @@
 "The GIF couldn't be saved. Check available storage and try again. Your video is unchanged." = "Das GIF konnte nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut. Dein Video bleibt unverändert.";
 "The GIF couldn't be created. Your video is unchanged. Please try again." = "Das GIF konnte nicht erstellt werden. Dein Video bleibt unverändert. Versuche es erneut.";
 "Cancel GIF export" = "GIF-Export abbrechen";
+
+/* Safe music import */
+"Could not import music" = "Musik konnte nicht importiert werden";
+"Choose an MP3, M4A, WAV, or AAC audio file. Your existing music is unchanged." = "Wähle eine Audiodatei im Format MP3, M4A, WAV oder AAC. Deine vorhandene Musik bleibt unverändert.";
+"This file doesn't contain readable audio. Your existing music is unchanged. Choose another file." = "Diese Datei enthält keine lesbaren Audiodaten. Deine vorhandene Musik bleibt unverändert. Wähle eine andere Datei.";
+"Please wait for the current music import to finish." = "Warte, bis der aktuelle Musikimport abgeschlossen ist.";
+"There is not enough free space to import this music. Your existing music is unchanged. Free up storage and try again." = "Zum Importieren dieser Musik ist nicht genügend Speicherplatz frei. Deine vorhandene Musik bleibt unverändert. Gib Speicherplatz frei und versuche es erneut.";
+"The music couldn't be imported. Your existing music is unchanged. Check file access and available storage, then try again." = "Die Musik konnte nicht importiert werden. Deine vorhandene Musik bleibt unverändert. Prüfe den Dateizugriff und den freien Speicherplatz und versuche es erneut.";

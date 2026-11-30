@@ -91,52 +91,14 @@ final class MusicController: ObservableObject {
     }
 }
 
-/// Locally imported library (persisted to Documents/music).
-final class LocalMusicStore: ObservableObject {
-    static let shared = LocalMusicStore()
-    @Published private(set) var tracks: [MusicTrack] = []
-
-    private let dir: URL = {
-        let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("music", isDirectory: true)
-        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        return d
-    }()
-
-    init() { reload() }
-
-    func reload() {
-        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-        tracks = files
-            .filter { ["m4a", "mp3", "wav", "aac"].contains($0.pathExtension.lowercased()) }
-            .map { MusicTrack(id: "local_" + $0.lastPathComponent,
-                              name: $0.deletingPathExtension().lastPathComponent, url: $0) }
-            .sorted { $0.name < $1.name }
-    }
-
-    @discardableResult
-    func importFile(from url: URL) -> MusicTrack? {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let dst = dir.appendingPathComponent(url.lastPathComponent)
-        try? FileManager.default.removeItem(at: dst)
-        do { try FileManager.default.copyItem(at: url, to: dst) } catch {
-            print("[Music] import failed: \(error.localizedDescription)"); return nil
-        }
-        reload()
-        return tracks.first { $0.url.lastPathComponent == dst.lastPathComponent }
-    }
-
-    func delete(_ track: MusicTrack) {
-        try? FileManager.default.removeItem(at: track.url)
-        reload()
-    }
-}
-
 /// Local audio file selection (the Files app, which sidesteps Apple Music DRM).
 struct AudioDoc: UIViewControllerRepresentable {
     var onPick: (URL) -> Void
-    func makeCoordinator() -> Coord { Coord(onPick: onPick) }
+    var onCancel: () -> Void = {}
+
+    func makeCoordinator() -> Coord {
+        Coord(onPick: onPick, onCancel: onCancel)
+    }
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let p = UIDocumentPickerViewController(forOpeningContentTypes: [.audio])
         p.delegate = context.coordinator
@@ -145,9 +107,19 @@ struct AudioDoc: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: UIDocumentPickerViewController, context: Context) {}
     final class Coord: NSObject, UIDocumentPickerDelegate {
         let onPick: (URL) -> Void
-        init(onPick: @escaping (URL) -> Void) { self.onPick = onPick }
+        let onCancel: () -> Void
+
+        init(onPick: @escaping (URL) -> Void, onCancel: @escaping () -> Void) {
+            self.onPick = onPick
+            self.onCancel = onCancel
+        }
+
         func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
             if let u = urls.first { onPick(u) }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCancel()
         }
     }
 }

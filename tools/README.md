@@ -530,3 +530,12 @@ ANIMO_TEST_ARTIFACTS=/private/tmp/Animo3D-works-artifacts \
 ```
 
 测试使用实际 AVFoundation 视频、ImageIO GIF 编码和播放器，覆盖缩略图缓存与并发限制、文件覆盖后的缓存更新、列表单元格复用、退出页面和取消操作后的过期回调、删除失败重试、GIF 导出失败与临时文件清理，以及分享期间的文件保留。失败和延迟通过可控测试替身注入，错误提示另有英文、德文截图。
+
+## 本地音乐导入回归
+
+```bash
+ANIMO_TEST_ARTIFACTS=/private/tmp/Animo3D-music-artifacts \
+  bash tools/run_music_import_tests.sh SIMULATOR_UDID
+```
+
+使用实际 WAV 和项目自带的 M4A 音频，验证同名文件原子替换、复制或提交失败时保留旧音乐、无效音频拒绝导入、临时目录清理、后台复制与取消、中文文件名、文件选择取消及七种语言的错误提示。模拟器测试不替代真机上 iCloud 和第三方文件提供商的访问检查。

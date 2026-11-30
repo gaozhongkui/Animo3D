@@ -59,6 +59,9 @@ struct DanceStudioView: View {
     @State private var showShare = false
     @StateObject private var recordingOutput = RecordingOutput()
     @State private var showAudioDoc = false
+    @State private var pendingAudioURL: URL?
+    @State private var musicImportTask: Task<Void, Never>?
+    @State private var musicImportError: String?
     /// When the current take started, so `record_finished` can carry its length.
     @State private var recordStartedAt: Date?
     /// When Start Performance was pressed, so `stage_ready` can carry how long the user waited for
@@ -150,10 +153,15 @@ struct DanceStudioView: View {
         .fullScreenCover(isPresented: $showPaywall, onDismiss: resumeProAction) {
             PaywallView(onClose: { showPaywall = false }, source: "studio_content")
         }
-        .sheet(isPresented: $showAudioDoc) {
-            AudioDoc { url in
-                if let t = localMusic.importFile(from: url) { select(music: t) }
-            }
+        .musicImportFeedback(message: $musicImportError)
+        .sheet(isPresented: $showAudioDoc, onDismiss: importSelectedAudio) {
+            AudioDoc(
+                onPick: { url in
+                    pendingAudioURL = url
+                    showAudioDoc = false
+                },
+                onCancel: { showAudioDoc = false }
+            )
         }
         .onAppear(perform: setupInitial)
         // Music should only play during "Select Music (audition)" and "Performance": stop it if navigating back to the first two steps,
@@ -164,6 +172,7 @@ struct DanceStudioView: View {
             vfx.remove()
         }
         .onChange(of: step) { s in
+            if s != .music { musicImportTask?.cancel() }
             if s == .character || s == .dance { music.stop() }
             // The four-step wizard is the activation funnel. One event with the step as a
             // parameter, so it reads in order rather than as four counts nobody can line up.
@@ -201,6 +210,10 @@ struct DanceStudioView: View {
             }
         }
         .onDisappear {
+            pendingAudioURL = nil
+            musicImportTask?.cancel()
+            musicImportTask = nil
+            musicImportError = nil
             preparationTask?.cancel()
             stageWatchdog?.cancel()
             loading = false
@@ -496,11 +509,34 @@ struct DanceStudioView: View {
                 }
                 sectionLabel("Local Music")
                 Button { showAudioDoc = true } label: {
-                    musicRowLabel(title: "Import from File", system: "plus.circle.fill", selected: false, tint: .accentColor)
-                }.buttonStyle(.plain)
+                    if localMusic.isImporting {
+                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
+                            .accessibilityLabel(Text("Loading…"))
+                    } else {
+                        musicRowLabel(title: "Import from File", system: "plus.circle.fill", selected: false, tint: .accentColor)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(localMusic.isImporting)
                 ForEach(localMusic.tracks) { t in trackRow(t) }
             }
             .padding(.horizontal).padding(.bottom, 12)
+        }
+    }
+
+    private func importSelectedAudio() {
+        guard let url = pendingAudioURL else { return }
+        pendingAudioURL = nil
+        guard step == .music else { return }
+        musicImportError = nil
+        musicImportTask = Task {
+            do {
+                let track = try await localMusic.importFile(from: url)
+                if !Task.isCancelled { select(music: track) }
+            } catch {
+                if !Task.isCancelled { musicImportError = MusicImportError.message(for: error) }
+            }
+            musicImportTask = nil
         }
     }
 
