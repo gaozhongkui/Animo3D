@@ -14,13 +14,23 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		D661C28B7F7E42A39D61E5D4 /* Animo3D.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Animo3D.storekit; sourceTree = "<group>"; };
 		05E2C0C63025ACE200A42B38 /* Animo3D.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Animo3D.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		05F00DC3307A7D7500F3985C /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		622A83748BF12258BA8CB3BD /* Pods-Animo3D.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Animo3D.release.xcconfig"; path = "Target Support Files/Pods-Animo3D/Pods-Animo3D.release.xcconfig"; sourceTree = "<group>"; };
 		752AF7688B758451094FFDB0 /* Pods-Animo3D.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Animo3D.debug.xcconfig"; path = "Target Support Files/Pods-Animo3D/Pods-Animo3D.debug.xcconfig"; sourceTree = "<group>"; };
 		9C7DF5B00CC0017211A99A6A /* Pods_Animo3D.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Animo3D.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		D661C28B7F7E42A39D61E5D4 /* Animo3D.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Animo3D.storekit; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		D0F3C84A7C1A4A13B0F93520 /* Exceptions for "Animo3D" folder in "Animo3D" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				App/Info.plist,
+			);
+			target = 05E2C0C53025ACE200A42B38 /* Animo3D */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		05D3E53E303BE70E00B8E85A /* data */ = {
@@ -30,6 +40,9 @@
 		};
 		05E2C0C83025ACE200A42B38 /* Animo3D */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D0F3C84A7C1A4A13B0F93520 /* Exceptions for "Animo3D" folder in "Animo3D" target */,
+			);
 			path = Animo3D;
 			sourceTree = "<group>";
 		};
@@ -70,15 +83,6 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		B4E119A410FE4C219884079B /* StoreKit */ = {
-			isa = PBXGroup;
-			children = (
-				D661C28B7F7E42A39D61E5D4 /* Animo3D.storekit */,
-			);
-			name = StoreKit;
-			path = tools/storekit;
-			sourceTree = "<group>";
-		};
 		61D106D6035FD5FB37627CD6 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
@@ -86,6 +90,15 @@
 				622A83748BF12258BA8CB3BD /* Pods-Animo3D.release.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		B4E119A410FE4C219884079B /* StoreKit */ = {
+			isa = PBXGroup;
+			children = (
+				D661C28B7F7E42A39D61E5D4 /* Animo3D.storekit */,
+			);
+			name = StoreKit;
+			path = tools/storekit;
 			sourceTree = "<group>";
 		};
 		D6D172D227076E033C9EE700 /* Frameworks */ = {
@@ -188,13 +201,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Animo3D/Pods-Animo3D-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Animo3D/Pods-Animo3D-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -367,8 +376,9 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Animo3D/App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Livo 3D";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Camera access is used for real-time body motion tracking.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Place 3D characters in your surroundings using AR. AR recordings may include the camera view. Camera images are processed on your device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -403,8 +413,9 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Animo3D/App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Livo 3D";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Camera access is used for real-time body motion tracking.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Place 3D characters in your surroundings using AR. AR recordings may include the camera view. Camera images are processed on your device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

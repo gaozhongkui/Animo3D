@@ -504,23 +504,41 @@ struct PaywallView: View {
     }
 
     private var legalLinks: some View {
-        HStack(spacing: 16) {
-            Button {
-                Task { await store.restore() }
-            } label: {
-                if store.isRestoring {
-                    ProgressView()
-                } else {
-                    Text("Restore")
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                restoreLink
+                Text("·")
+                legalDocumentLinks
             }
-            .disabled(isBusy)
-            Text("·")
-            Link("Terms", destination: URL(string: "https://sites.google.com/view/livo3dtermsofservice")!)
-            Text("·")
-            Link("Privacy", destination: URL(string: "https://sites.google.com/view/livo3dprivacypolicy")!)
+            VStack(spacing: 8) {
+                restoreLink
+                legalDocumentLinks
+            }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
+    }
+
+    private var restoreLink: some View {
+        Button {
+            Task { await store.restore() }
+        } label: {
+            if store.isRestoring {
+                ProgressView()
+            } else {
+                Text("Restore")
+            }
+        }
+        .disabled(isBusy)
+    }
+
+    private var legalDocumentLinks: some View {
+        HStack(spacing: 8) {
+            Link("Terms", destination: URL(string: "https://sites.google.com/view/livo3dtermsofservice")!)
+            Text("·")
+            Link("Privacy", destination: URL(string: "https://sites.google.com/view/livo3dprivacypolicy")!)
+            Text("·")
+            Link("EULA", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+        }
     }
 }

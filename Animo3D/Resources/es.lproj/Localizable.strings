@@ -287,3 +287,7 @@
 "Please wait for the current music import to finish." = "Espera a que termine la importación de música actual.";
 "There is not enough free space to import this music. Your existing music is unchanged. Free up storage and try again." = "No hay suficiente espacio libre para importar esta música. Tu música existente no se ha modificado. Libera espacio e inténtalo de nuevo.";
 "The music couldn't be imported. Your existing music is unchanged. Check file access and available storage, then try again." = "No se pudo importar la música. Tu música existente no se ha modificado. Comprueba el acceso al archivo y el espacio disponible e inténtalo de nuevo.";
+
+/* Optional usage analytics */
+"Share Usage Analytics" = "Compartir estadísticas de uso";
+"Off by default. If enabled, Google Analytics for Firebase receives usage events, app identifiers and technical information to help improve Livo 3D. Your media and file names are not sent. You can turn this off anytime without affecting free or Pro features." = "Desactivado de forma predeterminada. Si lo activas, Google Analytics for Firebase recibe eventos de uso, identificadores de la app e información técnica para mejorar Livo 3D. No se envían tus archivos multimedia ni sus nombres. Puedes desactivarlo en cualquier momento sin afectar las funciones gratuitas o Pro.";

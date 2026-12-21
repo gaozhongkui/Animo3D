@@ -12,8 +12,7 @@ struct Animo3DApp: App {
     @State private var showMainView = false
     @Environment(\.scenePhase) private var scenePhase
 
-    /// Firebase is configured here rather than in a `.task`, because `Track.start()` has to have
-    /// run before the first event can be logged and the splash screen already logs one.
+    /// Analytics starts only if an explicit consent choice is already saved.
     init() {
         Track.start()
         Track.setDeviceTier()

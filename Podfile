@@ -5,7 +5,8 @@ target 'Animo3D' do
   pod 'MediaPipeTasksVision'
   # Analytics only. The rest of Firebase is not wired up, and each extra subspec is another
   # framework to load at launch on the low-end devices this app still supports.
-  pod 'FirebaseAnalytics'
+  # Keep the currently verified SDK version and exclude advertising identifier/conversion modules.
+  pod 'FirebaseAnalytics/Core', '12.19.0'
 end
 
 post_install do |installer|

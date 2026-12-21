@@ -1105,9 +1105,12 @@ struct DanceStudioView: View {
             guard requireCurrentAccess(for: .perform) else { loading = false; return }
             stage.controller.stage = pro.isPro ? specification : CharacterSceneController.Stage.plaza
             if let m = selectedMusic { music.play(m) } else { music.stop() }
-            Track.log(.performanceStarted, ["character": ch, "dance": dc,
-                                            "music": selectedMusic?.name ?? "none",
-                                            "mode": arMode ? "ar" : "screen"])
+            Track.log(.performanceStarted, [
+                "character": ch,
+                "dance": dc,
+                "music": AnalyticsEventParameters.musicIdentifier(selectedMusic?.id),
+                "mode": arMode ? "ar" : "screen"
+            ])
             step = .perform
             installVFX()
             // The mask deliberately stays up past this point. Switching to .perform is when the
@@ -1196,7 +1199,7 @@ struct DanceStudioView: View {
         HapticManager.selection()
         selectedMusic = track
         music.play(track)   // Audition
-        Track.log(.musicSelected, ["music": track.name])
+        Track.log(.musicSelected, ["music": AnalyticsEventParameters.musicIdentifier(track.id)])
     }
 }
 

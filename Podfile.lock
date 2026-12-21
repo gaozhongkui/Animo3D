@@ -1,17 +1,8 @@
 PODS:
-  - FirebaseAnalytics (12.19.0):
-    - FirebaseAnalytics/Default (= 12.19.0)
+  - FirebaseAnalytics/Core (12.19.0):
     - FirebaseCore (~> 12.19.0)
     - FirebaseInstallations (~> 12.19.0)
-    - GoogleUtilities/AppDelegateSwizzler (~> 8.1)
-    - GoogleUtilities/MethodSwizzler (~> 8.1)
-    - GoogleUtilities/Network (~> 8.1)
-    - "GoogleUtilities/NSData+zlib (~> 8.1)"
-    - nanopb (~> 3.30910.0)
-  - FirebaseAnalytics/Default (12.19.0):
-    - FirebaseCore (~> 12.19.0)
-    - FirebaseInstallations (~> 12.19.0)
-    - GoogleAppMeasurement/Default (= 12.19.0)
+    - GoogleAppMeasurement/Core (= 12.19.0)
     - GoogleUtilities/AppDelegateSwizzler (~> 8.1)
     - GoogleUtilities/MethodSwizzler (~> 8.1)
     - GoogleUtilities/Network (~> 8.1)
@@ -28,28 +19,7 @@ PODS:
     - GoogleUtilities/Environment (~> 8.1)
     - GoogleUtilities/UserDefaults (~> 8.1)
     - PromisesObjC (~> 2.4)
-  - GoogleAdsOnDeviceConversion (3.7.0):
-    - GoogleUtilities/Environment (~> 8.1)
-    - GoogleUtilities/Logger (~> 8.1)
-    - GoogleUtilities/Network (~> 8.1)
-    - nanopb (~> 3.30910.0)
   - GoogleAppMeasurement/Core (12.19.0):
-    - GoogleUtilities/AppDelegateSwizzler (~> 8.1)
-    - GoogleUtilities/MethodSwizzler (~> 8.1)
-    - GoogleUtilities/Network (~> 8.1)
-    - "GoogleUtilities/NSData+zlib (~> 8.1)"
-    - nanopb (~> 3.30910.0)
-  - GoogleAppMeasurement/Default (12.19.0):
-    - GoogleAdsOnDeviceConversion (~> 3.7.0)
-    - GoogleAppMeasurement/Core (= 12.19.0)
-    - GoogleAppMeasurement/IdentitySupport (= 12.19.0)
-    - GoogleUtilities/AppDelegateSwizzler (~> 8.1)
-    - GoogleUtilities/MethodSwizzler (~> 8.1)
-    - GoogleUtilities/Network (~> 8.1)
-    - "GoogleUtilities/NSData+zlib (~> 8.1)"
-    - nanopb (~> 3.30910.0)
-  - GoogleAppMeasurement/IdentitySupport (12.19.0):
-    - GoogleAppMeasurement/Core (= 12.19.0)
     - GoogleUtilities/AppDelegateSwizzler (~> 8.1)
     - GoogleUtilities/MethodSwizzler (~> 8.1)
     - GoogleUtilities/Network (~> 8.1)
@@ -93,7 +63,7 @@ PODS:
   - PromisesObjC (2.4.1)
 
 DEPENDENCIES:
-  - FirebaseAnalytics
+  - FirebaseAnalytics/Core (= 12.19.0)
   - MediaPipeTasksVision
 
 SPEC REPOS:
@@ -102,7 +72,6 @@ SPEC REPOS:
     - FirebaseCore
     - FirebaseCoreInternal
     - FirebaseInstallations
-    - GoogleAdsOnDeviceConversion
     - GoogleAppMeasurement
     - GoogleUtilities
     - MediaPipeTasksCommon
@@ -115,7 +84,6 @@ SPEC CHECKSUMS:
   FirebaseCore: c990214798d7c568ad436a15ba7da25c7a278c9a
   FirebaseCoreInternal: 656b1c2fd5a1c5976183dc54b73deda78fb26ee3
   FirebaseInstallations: f70a49eed611f5602f373e40974b3b01556ac217
-  GoogleAdsOnDeviceConversion: 41f168313b305040f4af27093d3c0af5ba46a9a3
   GoogleAppMeasurement: f2f676480e4c97936df934aa181bc29caea46975
   GoogleUtilities: 4e0c2ad9fa0d0d18b5c4df8bf57b461cba35b0bb
   MediaPipeTasksCommon: ae27d88c4d185db114a1a768c504f8270dda79b5
@@ -123,6 +91,6 @@ SPEC CHECKSUMS:
   nanopb: fad817b59e0457d11a5dfbde799381cd727c1275
   PromisesObjC: 752c3227f599e3467650e47ea36f433eeb10c273
 
-PODFILE CHECKSUM: d819d157ca30a8ba104b32c060b38a852fbf4c36
+PODFILE CHECKSUM: ccf76f0304a29852f2c078f8f7c304dbd5dd61c2
 
-COCOAPODS: 1.17.0
+COCOAPODS: 1.16.2

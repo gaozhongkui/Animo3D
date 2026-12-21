@@ -2,7 +2,7 @@
 
 **Effective date:** 2026-08-31
 
-**Last updated:** 2026-11-17
+**Last updated:** 2026-12-10
 
 **Contact email:** hhyteam@zhongkuitech.cn
 
@@ -13,8 +13,10 @@ account is required. Recordings, imported media, custom backgrounds and motion a
 on your device. We do not upload your recordings, selected videos or background photos to operate
 these features.
 
-The App uses Google Analytics for Firebase to understand feature usage and technical performance,
-Apple StoreKit to manage purchases, and network services to deliver assets and community models.
+If you enable **Share Usage Analytics** in Settings, the App uses Google Analytics for Firebase to
+understand feature usage and technical performance. Analytics is off by default, including for
+existing installations that have not made this choice. The App uses Apple StoreKit to manage
+purchases, and network services to deliver assets and community models.
 These services receive information described below. Local processing of your creative content does
 not mean that the App makes no network requests or collects no usage information.
 
@@ -68,35 +70,52 @@ where provided by Apple, renewal, grace-period or revocation status. The App cac
 expiration locally so it can recognise access between entitlement checks. It checks with StoreKit
 when purchases are made or restored and when access is refreshed.
 
-Purchase events and whether the App currently recognises you as a free or Pro user are also used
-in the product analytics described below. Buying Pro does not disable analytics.
+Only if you enable usage analytics, purchase outcomes, product identifiers and whether the App
+recognises you as a free or Pro user are included in product analytics. Purchase verification and
+restoration work whether analytics is enabled or disabled. Buying Pro does not require analytics
+consent and does not change your analytics preference.
 
 ## 4. Usage analytics
 
-The App includes **Google Analytics for Firebase**. It records usage events such as screens opened,
-studio steps, selected character/dance/stage identifiers, music selections, recording and sharing
-actions, asset-download results, and purchase/restore outcomes. Associated parameters can include
-content identifiers or names, product identifiers, elapsed time and success/failure status. Some
-names, such as the name of an imported music track, can be supplied by your files; they should not
-contain information you do not want included in usage statistics.
+### 4.1 Your choice comes first
 
-Firebase also handles automatically collected app/device information and pseudonymous identifiers,
-such as an app-instance identifier and, depending on SDK configuration and system availability, a
-vendor identifier. App version, device/operating-system information, language, session activity and
-approximate region may be associated with analytics. Pseudonymous identifiers are not the same as
-anonymous data. Network service providers receive the IP address needed to serve a request; this
-App does not request GPS/location permission for analytics.
+**Usage analytics is off by default.** We do not initialise the Firebase analytics service or queue
+usage events before you enable **Settings → Share Usage Analytics**. You can switch it off in the
+same place at any time. Turning it off stops future analytics collection and clears the analytics
+identifier and analytics data cached by the SDK on this device. It does not send a deletion request
+for information previously processed by Google; contact us about applicable deletion rights.
 
-We use this information to understand feature adoption, identify failed or slow operations, improve
-performance across device types and measure purchase flows. The App does not display third-party
-advertisements. We do not send the contents of your photos, videos, recordings or pose landmarks as
-analytics events.
+You can use free and Pro features, buy or restore purchases, and create and export work without
+enabling analytics. Essential asset downloads, StoreKit requests and community requests still
+occur when you use those services; they are separate from optional analytics.
 
-Read [Google's Privacy Policy](https://policies.google.com/privacy) and
+### 4.2 Information sent when enabled
+
+The App records usage events such as screens opened, studio steps, catalogue character/dance/stage
+selections, recording and sharing actions, asset-download results and purchase/restore outcomes.
+Parameters can include catalogue or product identifiers, elapsed time and success/failure status.
+Imported music is identified only as **imported**: the App does not send its filename, path or
+user-chosen title. Imported-content identifiers are reduced to an imported-content category.
+Photos, videos, audio contents, recordings and pose landmarks are not included in analytics.
+
+Firebase also processes an app-instance identifier and automatically collected technical
+information, such as app version, device/operating-system information, language and session
+activity. Coarse geographic information may be derived by the analytics service from network
+information. The App does not request GPS/location permission. These analytics records may be
+associated with the app-instance identifier; they are **not represented as anonymous**.
+
+The App uses the Analytics Core dependency without the advertising-identifier or on-device
+advertising conversion modules. Collection of the vendor identifier (IDFV) is disabled, and
+advertising storage, advertising user data and personalised advertising consent remain denied,
+even when usage analytics is enabled. We do not use analytics to track you across other companies’
+apps or websites or display third-party advertisements.
+
+We use enabled analytics to understand feature adoption, identify failed or slow operations,
+improve performance across device types and measure purchase flows. Read
+[Google's Privacy Policy](https://policies.google.com/privacy) and
 [Firebase privacy information](https://firebase.google.com/support/privacy) for information about
-Google's processing. The current App does not provide an in-app analytics opt-out switch. Contact
-us about applicable privacy choices or rights; do not assume that deleting local recordings also
-deletes analytics already processed by a service provider.
+Google's processing. Our service-provider arrangements must protect information consistently with
+this policy; those services' terms do not remove our responsibilities for information we share.
 
 ## 5. Asset delivery and community browsing
 
@@ -116,7 +135,7 @@ host. Community models remain subject to their authors' licences.
 | Service | Purpose | Information involved |
 |---|---|---|
 | Apple / StoreKit | Payment, entitlement verification, restore and subscription management | Purchase and transaction information; payment credentials stay with Apple |
-| Google Analytics for Firebase | Product usage and performance analysis | Usage events, associated parameters, pseudonymous identifiers and app/device information |
+| Google Analytics for Firebase, only after you opt in | Product usage and performance analysis | Usage events, app-instance identifier, app/device and performance information, purchase outcomes and coarse geographic information |
 | Google MediaPipe | Body-pose estimation | Selected video frames and landmarks processed on-device |
 | Supabase / asset delivery infrastructure | Content catalogues and downloads | Requested asset, IP address and technical request information |
 | Sketchfab / model file hosts | Search, embedded previews and downloads | Search/filter/model requests, network information and web-view data |
@@ -146,7 +165,9 @@ and the information we can reasonably identify.
 ## 8. Your choices and rights
 
 You can choose which media to import, whether to enable camera access, whether to use community
-web content and where to share exports. Camera permissions can be managed in device Settings.
+web content and where to share exports. Camera permissions can be managed in device Settings. Usage analytics can be enabled or disabled
+in **Settings → Share Usage Analytics** inside the App; withdrawing consent does not restrict
+free or Pro access.
 Subscription cancellation is separate from data deletion: deleting the App does not cancel a
 subscription. See the [Terms of Service](https://sites.google.com/view/livo3dtermsofservice) for subscription management.
 

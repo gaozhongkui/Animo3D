@@ -287,3 +287,7 @@
 "Please wait for the current music import to finish." = "現在の音楽の読み込みが完了するまでお待ちください。";
 "There is not enough free space to import this music. Your existing music is unchanged. Free up storage and try again." = "この音楽を読み込むための空き容量が不足しています。既存の音楽は変更されていません。空き容量を増やして、もう一度お試しください。";
 "The music couldn't be imported. Your existing music is unchanged. Check file access and available storage, then try again." = "音楽を読み込めませんでした。既存の音楽は変更されていません。ファイルへのアクセスと空き容量を確認して、もう一度お試しください。";
+
+/* Optional usage analytics */
+"Share Usage Analytics" = "使用状況の分析データを共有";
+"Off by default. If enabled, Google Analytics for Firebase receives usage events, app identifiers and technical information to help improve Livo 3D. Your media and file names are not sent. You can turn this off anytime without affecting free or Pro features." = "初期設定はオフです。有効にすると、Livo 3Dの改善のため、使用イベント、アプリ識別子、技術情報がGoogle Analytics for Firebaseに送信されます。メディアやファイル名は送信されません。無料機能やPro機能に影響することなく、いつでもオフにできます。";

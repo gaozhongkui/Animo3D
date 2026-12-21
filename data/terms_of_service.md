@@ -2,7 +2,7 @@
 
 **Effective date:** 2026-08-31
 
-**Last updated:** 2026-11-17
+**Last updated:** 2026-12-10
 
 **Contact email:** hhyteam@zhongkuitech.cn
 
@@ -47,7 +47,8 @@ not recover deleted recordings, imported files or custom stages.
 
 Pro provides the paid features described on the purchase screen, including watermark-free
 recordings, additional stage access and custom photo backgrounds. The purchase screen describes
-what is included before you buy. Availability of individual downloadable assets may change due to
+what is included before you buy. Both plans currently include access to the full catalogue of
+characters and dances in addition to those features. Availability of individual downloadable assets may change due to
 licensing or technical reasons. A Pro purchase does not grant unrestricted ownership of the
 underlying character, dance, music or community-model files.
 
@@ -63,7 +64,8 @@ The App offers two purchase options:
   and your statutory rights; it does not promise perpetual hosting of every third-party asset or
   access to unrelated future apps or separately sold services.
 
-The current offers do not include weekly or annual subscriptions or a free trial. If an offer is
+The monthly plan has a one-month billing period and no separate annual payment commitment. The
+current offers do not include weekly or annual subscriptions or a free trial. If an offer is
 unavailable, the App may ask you to retry; no payment is completed without Apple's purchase flow.
 
 ## 6. Billing, renewal and cancellation
@@ -74,8 +76,10 @@ confirm it, subject to Apple's billing terms.
 **The monthly subscription renews automatically until cancelled.** You can manage or cancel it on
 iPhone or iPad in **Settings → your name → Subscriptions → Livo 3D**. The App also provides
 "Manage Subscription" when it recognises an active monthly plan. Cancel before the next renewal
-to prevent the following billing period; Apple's subscription screen shows the applicable renewal
-or expiration date. Unless Apple indicates otherwise, cancellation stops future renewals and your
+to prevent the following billing period. Apple may process renewal billing before the current
+period ends; follow the renewal date and cancellation information displayed in your Apple
+subscription settings. The applicable renewal price and billing terms are those disclosed by
+Apple. Cancel early rather than waiting until the displayed expiration time. Unless Apple indicates otherwise, cancellation stops future renewals and your
 paid access remains available until the end of the current entitlement period.
 
 Deleting the App, closing the purchase screen or removing camera permission does **not** cancel a
@@ -106,10 +110,13 @@ operate Apple's payment system. Nothing in these Terms excludes mandatory consum
 
 ## 8. Third-party services and content
 
-The App uses Apple StoreKit for purchases, Google Analytics for Firebase for usage analytics,
+The App uses Apple StoreKit for purchases, Google Analytics for Firebase for optional usage
+analytics only after you enable it in Settings,
 Google MediaPipe for on-device pose analysis, Supabase infrastructure for content delivery and
 Sketchfab for optional community browsing, previews and downloads. Those services have their own
-terms and privacy policies. You may need an internet connection to access them, and they may
+terms and privacy policies. Analytics consent is optional and may be withdrawn in App Settings
+without affecting free or Pro features; use of the App or acceptance of these Terms is not, by
+itself, consent to optional analytics. You may need an internet connection to access these services, and they may
 change or become unavailable independently of the App.
 
 Community models remain subject to the licence selected by their authors, including any
@@ -158,7 +165,8 @@ require you to give up a right to use a court or regulator available under those
 
 For the App distributed through the App Store,
 [Apple's Standard End User License Agreement](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/)
-also applies, unless a valid custom EULA is supplied for the App. Apple is not responsible for
+governs the licence to the App; these service terms supplement it and are not intended to replace
+it with a custom EULA. Apple is not responsible for
 developing the App or providing our App support. Apple's applicable purchase and subscription
 terms govern its billing services. If there is a conflict, mandatory law and the applicable Apple
 agreement take precedence to the extent required.

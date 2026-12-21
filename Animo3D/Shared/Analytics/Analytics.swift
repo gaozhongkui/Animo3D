@@ -109,24 +109,50 @@ enum TrackEvent: String {
 }
 
 enum Track {
-    /// Call once, before anything else logs. Safe to call twice; the second call is ignored.
+    /// No Firebase configuration or queued analytics events until the user opts in.
     ///
     /// `FirebaseApp.configure()` reads GoogleService-Info.plist out of the bundle and traps if it
     /// is not there - which is the whole failure mode of "analytics was added and no data arrived",
     /// so it is checked explicitly and reported rather than left to crash a release build.
     static func start() {
+        guard AnalyticsConsentStore.shared.isEnabled else { return }
         guard FirebaseApp.app() == nil else { return }
         guard Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil else {
             NSLog("[Track] GoogleService-Info.plist is not in the bundle - analytics is off")
             return
         }
         FirebaseApp.configure()
+        configureConsent(enabled: true)
         NSLog("[Track] Firebase configured")
     }
 
+    static func applyConsent(_ enabled: Bool) {
+        if enabled {
+            start()
+            guard FirebaseApp.app() != nil else { return }
+            configureConsent(enabled: true)
+            setDeviceTier()
+            setPro(ProStore.shared.isPro)
+        } else if FirebaseApp.app() != nil {
+            Analytics.setAnalyticsCollectionEnabled(false)
+            Analytics.resetAnalyticsData()
+            configureConsent(enabled: false)
+        }
+    }
+
+    private static func configureConsent(enabled: Bool) {
+        Analytics.setConsent([
+            .analyticsStorage: enabled ? .granted : .denied,
+            .adStorage: .denied,
+            .adUserData: .denied,
+            .adPersonalization: .denied
+        ])
+        Analytics.setAnalyticsCollectionEnabled(enabled)
+    }
+
     static func log(_ event: TrackEvent, _ params: [String: Any] = [:]) {
-        guard FirebaseApp.app() != nil else { return }
-        Analytics.logEvent(event.rawValue, parameters: params.isEmpty ? nil : sanitise(params))
+        guard AnalyticsConsentStore.shared.isEnabled, FirebaseApp.app() != nil else { return }
+        Analytics.logEvent(event.rawValue, parameters: params.isEmpty ? nil : AnalyticsEventParameters.sanitise(params))
     }
 
     /// SwiftUI has no automatic screen tracking - `screen_view` is collected for UIViewControllers
@@ -139,7 +165,7 @@ enum Track {
     /// Whether the user has ever paid. Set once and it rides along with every later event, which is
     /// what makes "do Pro users record more" answerable without a join.
     static func setPro(_ isPro: Bool) {
-        guard FirebaseApp.app() != nil else { return }
+        guard AnalyticsConsentStore.shared.isEnabled, FirebaseApp.app() != nil else { return }
         Analytics.setUserProperty(isPro ? "pro" : "free", forName: "plan")
     }
 
@@ -150,7 +176,7 @@ enum Track {
     /// funnel by this is what turns "recording is laggy for some people" into a number, and it is
     /// the single most useful property this app can set given what it does.
     static func setDeviceTier() {
-        guard FirebaseApp.app() != nil else { return }
+        guard AnalyticsConsentStore.shared.isEnabled, FirebaseApp.app() != nil else { return }
         Analytics.setUserProperty(DeviceTier.isLowEnd ? "low" : "high", forName: "device_tier")
     }
 
@@ -159,25 +185,6 @@ enum Track {
         Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
     }
 
-    // MARK: - Limits
-    //
-    // Firebase's own, as of SDK 12: 40 characters for a parameter name, 100 for a string value,
-    // 25 parameters per event. Over any of them and the event is dropped, not truncated.
-
-    private static func sanitise(_ params: [String: Any]) -> [String: Any] {
-        var out: [String: Any] = [:]
-        for (key, value) in params.prefix(25) {
-            let name = String(key.prefix(40))
-            if let s = value as? String {
-                out[name] = String(s.prefix(100))
-            } else if value is NSNumber {
-                out[name] = value
-            } else {
-                out[name] = String(describing: value).prefix(100).description
-            }
-        }
-        return out
-    }
 }
 
 extension View {

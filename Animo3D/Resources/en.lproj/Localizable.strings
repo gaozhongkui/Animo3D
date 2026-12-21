@@ -295,3 +295,7 @@
 "Please wait for the current music import to finish." = "Please wait for the current music import to finish.";
 "There is not enough free space to import this music. Your existing music is unchanged. Free up storage and try again." = "There is not enough free space to import this music. Your existing music is unchanged. Free up storage and try again.";
 "The music couldn't be imported. Your existing music is unchanged. Check file access and available storage, then try again." = "The music couldn't be imported. Your existing music is unchanged. Check file access and available storage, then try again.";
+
+/* Optional usage analytics */
+"Share Usage Analytics" = "Share Usage Analytics";
+"Off by default. If enabled, Google Analytics for Firebase receives usage events, app identifiers and technical information to help improve Livo 3D. Your media and file names are not sent. You can turn this off anytime without affecting free or Pro features." = "Off by default. If enabled, Google Analytics for Firebase receives usage events, app identifiers and technical information to help improve Livo 3D. Your media and file names are not sent. You can turn this off anytime without affecting free or Pro features.";
