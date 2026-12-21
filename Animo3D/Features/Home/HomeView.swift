@@ -3,8 +3,7 @@
 //  Animo3D
 //
 //  "Create" Tab: Content launchpad.
-//  Hero studio banner + Featured Dancers (2x2 grid) / Trending Dances (horizontal scroll), one tap
-//  into the studio from either, then the secondary entry points.
+//  Video Drive, a ready-to-play performance and the custom studio share the first screen.
 //
 
 import SwiftUI
@@ -19,6 +18,7 @@ struct StudioLaunch: Identifiable {
     let id = UUID()
     var character: String? = nil
     var dance: String? = nil
+    var quickPerformance: ProContentAccess.FreePerformance? = nil
 }
 
 /// The showcase character for the trend cards: the built-in one, so the live card needs no
@@ -35,9 +35,13 @@ struct HomeView: View {
 
     private var contentAccess: ProContentAccess { remoteAssets.proContentAccess }
     @State private var showVideo = false
-    // 异步 3D 延迟加载状态，用于彻底粉碎冷启动主线程卡顿
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var is3DViewRendered = false
 
+    private var showsLivePreviews: Bool {
+        is3DViewRendered && !reduceMotion && launch == nil && !showVideo && !showPaywall
+    }
 
     /// One gutter for the whole page, matching the inset of the large navigation title.
     ///
@@ -131,7 +135,7 @@ struct HomeView: View {
                                 openStudio(StudioLaunch(dance: d.id))
                             } label: {
                                 posterCard(title: d.name, isLocked: pro.danceLocked(d.id, in: contentAccess)) {
-                                    if i == 0 && is3DViewRendered {
+                                    if i == 0 && showsLivePreviews {
                                         CardBackdrop(style: 0)
                                             .overlay(LiveDanceView(character: showcaseCharacter, dance: d.id,
                                                                    accent: CardBackdrop.accent(for: 0)))
@@ -152,52 +156,23 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    // The strapline only. The greeting that used to sit here was a second 28pt
-                    // heading directly under the large "Create" title - two titles, one screen.
-                    Text("Bring your 3D characters to life in the real world")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, gutter)
-
-                    // Headline: large banner
-                    Button {
-                        HapticManager.medium()
-                        launch = StudioLaunch()
-                        Track.log(.studioStep, ["step": "start", "source": "home_hero"])
-                    } label: { heroCard }
-                        .buttonStyle(CardButtonStyle())
-                        .padding(.horizontal, gutter)
-                        .shadow(color: Color.accentColor.opacity(0.3), radius: 12, x: 0, y: 8)
-
+                    creationActions
                     charactersSection
-
                     dancesSection
 
-                    // More ways to play
-                    VStack(alignment: .leading, spacing: 14) {
-                        sectionHeader("More Ways to Play")
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
-                            Button {
-                                showVideo = true
-                                Track.log(.videoDriveStarted)
-                            } label: {
-                                gridActionCard(icon: "video.fill",
-                                               title: "Video Drive",
-                                               subtitle: "Animate from a video, processed on your device",
-                                               iconFill: Color.blue)
-                            }.buttonStyle(CardButtonStyle())
-
-                            Button {
-                                AppRouter.shared.openCharacters(.community)
-                            } label: {
-                                gridActionCard(icon: "globe.americas.fill",
-                                               title: "Community",
-                                               subtitle: "Thousands of shared 3D models ready for AR",
-                                               iconFill: communityGradient)
-                            }.buttonStyle(CardButtonStyle())
-                        }
-                        .padding(.horizontal, gutter)
+                    Button {
+                        AppRouter.shared.openCharacters(.community)
+                    } label: {
+                        actionCard(
+                            icon: "globe.americas.fill",
+                            title: "Browse the Community",
+                            subtitle: "Thousands of shared 3D models, ready to view in AR",
+                            iconFill: communityGradient
+                        )
                     }
+                    .buttonStyle(CardButtonStyle())
+                    .multilineTextAlignment(.leading)
+                    .padding(.horizontal, gutter)
                 }
                 .padding(.top, 4)
                 .padding(.bottom, 24)
@@ -211,8 +186,14 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showPaywall, onDismiss: resumePendingLaunch) {
                 PaywallView(onClose: { showPaywall = false }, source: "home_content")
             }
-            .fullScreenCover(item: $launch) { l in
-                studioCover(DanceStudioView(initialCharacter: l.character, initialDance: l.dance))
+            .fullScreenCover(item: $launch) { request in
+                studioCover(
+                    DanceStudioView(
+                        initialCharacter: request.character,
+                        initialDance: request.dance,
+                        quickPerformance: request.quickPerformance
+                    )
+                )
             }
             .fullScreenCover(isPresented: $showVideo) {
                 studioCover(VideoDriveView())
@@ -278,128 +259,59 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Elegant Components
+    // MARK: - Creation shortcuts
 
-    private var heroCard: some View {
-        ZStack(alignment: .trailing) {
-            // Right Side: 3D Stage Window Window Showcase (免下载，免配置的冷启动实时 3D 舞台渲染)
-            if !remoteAssets.dances.isEmpty && is3DViewRendered {
-                CardBackdrop(style: 1)
-                    .frame(width: 160, height: 200)
-                    .overlay {
-                        LiveDanceView(character: showcaseCharacter,
-                                      dance: remoteAssets.dances.first?.id ?? "",
-                                      accent: CardBackdrop.accent(for: 1))
-                            .scaleEffect(1.15)
-                            .offset(y: 10)
-                    }
-                    .mask(
-                        LinearGradient(colors: [.black, .black, .black, .clear],
-                                       startPoint: .trailing, endPoint: .leading)
-                    )
-                    .opacity(0.85)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+    private var creationActions: some View {
+        let performance = contentAccess.freePerformance
+        return HomeCreationActions(
+            performanceTitle: performance.flatMap(performanceTitle),
+            openVideo: {
+                HapticManager.medium()
+                showVideo = true
+                Track.log(.videoDriveStarted)
+            },
+            startPerformance: {
+                guard let performance else { return }
+                HapticManager.medium()
+                launch = StudioLaunch(quickPerformance: performance)
+                Track.log(.studioStep, ["step": "start", "source": "home_quick_performance"])
+            },
+            openStudio: {
+                HapticManager.medium()
+                launch = StudioLaunch()
+                Track.log(.studioStep, ["step": "start", "source": "home_studio"])
             }
-
-            // Left Side: Content copy & call to actions
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Start New AR Show")
-                        .font(.system(size: 24, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-
-                    Text("Bring 3D characters into your world and direct your own immersive performance.")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.trailing, 130) // Prevent text colliding with the 3D dancer window
-
-                HStack(spacing: 8) {
-                    Text("Start Now")
-                        .font(.system(size: 14, weight: .bold))
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 12, weight: .bold))
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-                .background(.white)
-                .foregroundStyle(Color.accentColor)
-                .clipShape(Capsule())
-                .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(22)
+        ) {
+            bannerPreview(performance)
         }
-        .frame(maxWidth: .infinity, minHeight: 200, alignment: .leading)
-        .background(heroBackdrop)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, gutter)
     }
 
-    /// Decoration only: multi-layered digital futuristic fluid glows and mesh gradient shapes.
-    private var heroBackdrop: some View {
-        ZStack {
-            LinearGradient(colors: [Color.accentColor, Color(rgb: 0x4F46E5)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-
-            Circle()
-                .fill(Color(rgb: 0xEC4899).opacity(0.4))
-                .frame(width: 200, height: 200)
-                .blur(radius: 40)
-                .offset(x: 120, y: -40)
-
-            Circle()
-                .fill(Color(rgb: 0x06B6D4).opacity(0.3))
-                .frame(width: 150, height: 150)
-                .blur(radius: 30)
-                .offset(x: -80, y: 60)
-
-            Circle()
-                .stroke(.white.opacity(0.12), lineWidth: 1)
-                .frame(width: 240, height: 240)
-                .offset(x: 80, y: -60)
+    private func performanceTitle(_ performance: ProContentAccess.FreePerformance) -> String? {
+        guard let dance = remoteAssets.dances.first(where: { $0.id == performance.danceID }) else {
+            return nil
         }
-        .overlay(alignment: .bottomTrailing) {
-            Image(systemName: "arkit")
-                .font(.system(size: 64, weight: .ultraLight))
-                .foregroundStyle(.white.opacity(0.16))
-                .padding([.trailing, .bottom], 16)
-        }
+        guard let music = MusicTrack.performancePreset else { return dance.name }
+        return "\(dance.name) · ♫ \(music.name)"
     }
 
-    private func gridActionCard<Fill: ShapeStyle>(icon: String, title: LocalizedStringKey, subtitle: LocalizedStringKey, iconFill: Fill) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(.white)
-                    .frame(width: 42, height: 42)
-                    .background(iconFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                Spacer()
-                Image(systemName: "arrow.up.forward.circle.fill")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.tertiary)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+    private func bannerPreview(_ performance: ProContentAccess.FreePerformance?) -> some View {
+        let width: CGFloat = sizeClass == .regular ? 168 : 112
+        return ZStack {
+            if let performance, showsLivePreviews {
+                LiveDanceView(
+                    character: performance.characterID,
+                    dance: performance.danceID,
+                    accent: CardBackdrop.accent(for: 1)
+                )
+                .id(performance)
+            } else {
+                Image(systemName: "figure.dance")
+                    .font(.system(size: 66, weight: .light))
+                    .foregroundStyle(.white.opacity(0.85))
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: .black.opacity(0.02), radius: 5, x: 0, y: 2)
+        .frame(width: width, height: width * 4 / 3)
     }
 
     /// A dance tile. 3:4 like the character cards, so the two carousels share a rhythm.

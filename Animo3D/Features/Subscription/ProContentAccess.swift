@@ -7,6 +7,19 @@ nonisolated struct ProContentAccess {
 
     let freeCharacterIDs: [String]
     let freeDanceIDs: [String]
+
+    nonisolated struct FreePerformance: Hashable {
+        let characterID: String
+        let danceID: String
+    }
+
+    /// The free lists put bundled items first and exclude personal imports.
+    var freePerformance: FreePerformance? {
+        guard let characterID = freeCharacterIDs.first,
+              let danceID = freeDanceIDs.first else { return nil }
+        return FreePerformance(characterID: characterID, danceID: danceID)
+    }
+
     private let characterIDs: Set<String>
     private let danceIDs: Set<String>
     private let importedCharacterIDs: Set<String>

@@ -14,6 +14,7 @@ import Combine
 struct DanceStudioView: View {
     var initialCharacter: String? = nil
     var initialDance: String? = nil
+    var quickPerformance: ProContentAccess.FreePerformance? = nil
     @ObservedObject private var remoteAssets = RemoteAssets.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -95,6 +96,8 @@ struct DanceStudioView: View {
             if step == .perform {
                 // Performance page: Fullscreen immersion, independent layout
                 performStep
+            } else if quickPerformance != nil && (!didSetupInitial || loading) {
+                BrandLoading.ground
             } else {
                 // Wizard page: Standard Header + Content + Footer structure
                 VStack(spacing: 0) {
@@ -183,7 +186,7 @@ struct DanceStudioView: View {
         }
         .onChange(of: dance) { d in
             // The grid only shows pre-rendered art; pull the full take now.
-            stage.prewarm(dance: d)
+            if !loading { stage.prewarm(dance: d) }
         }
         .onChange(of: pro.isPro) { isPro in
             if !isPro {
@@ -672,6 +675,13 @@ struct DanceStudioView: View {
                 HStack {
                     circleButton("chevron.left") { back() }
                         .opacity(recorder.isRecording ? 0 : 1) // 录制时纯净淡出
+                    if quickPerformance != nil && !arMode && !recorder.isRecording {
+                        circleButton("music.note") {
+                            HapticManager.selection()
+                            cancelPreparation()
+                        }
+                        .accessibilityLabel(Text("Select Music"))
+                    }
                     Spacer()
 
                     if recorder.isRecording {
@@ -1027,6 +1037,14 @@ struct DanceStudioView: View {
     private func setupInitial() {
         guard !didSetupInitial else { return }
         didSetupInitial = true
+        // The catalog may have refreshed while the full-screen cover was opening.
+        if let quickPerformance, quickPerformance == contentAccess.freePerformance {
+            character = quickPerformance.characterID
+            dance = quickPerformance.danceID
+            selectedMusic = MusicTrack.performancePreset
+            startPerform()
+            return
+        }
         applyInitialSelection()
     }
 

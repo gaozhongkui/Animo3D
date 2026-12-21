@@ -81,6 +81,37 @@ final class ProStoreTests: XCTestCase {
         XCTAssertTrue(access.canUseDance("dance_12", isPro: false))
     }
 
+    func testQuickPerformancePrefersBundledContent() throws {
+        let performance = try XCTUnwrap(accessFixture.freePerformance)
+        XCTAssertEqual(performance.characterID, "character_8")
+        XCTAssertEqual(performance.danceID, "dance_12")
+        XCTAssertTrue(accessFixture.canUseCharacter(performance.characterID, isPro: false))
+        XCTAssertTrue(accessFixture.canUseDance(performance.danceID, isPro: false))
+    }
+
+    func testQuickPerformanceFallsBackToFreeCatalogItemsOnly() throws {
+        let access = ProContentAccess(
+            characterIDs: ["private", "", "public"],
+            danceIDs: ["", "sample"],
+            importedCharacterIDs: ["private"],
+            builtInCharacterID: "private",
+            builtInDanceID: "removed"
+        )
+        let performance = try XCTUnwrap(access.freePerformance)
+        XCTAssertEqual(performance.characterID, "public")
+        XCTAssertEqual(performance.danceID, "sample")
+    }
+
+    func testQuickPerformanceNeedsBothCatalogItems() {
+        let importsOnly = ProContentAccess(
+            characterIDs: ["private"],
+            danceIDs: ["sample"],
+            importedCharacterIDs: ["private"]
+        )
+        XCTAssertNil(importsOnly.freePerformance)
+        XCTAssertNil(ProContentAccess(characterIDs: ["a"], danceIDs: []).freePerformance)
+    }
+
     func testImportedCharactersDoNotConsumeFreeCatalogSlots() {
         let catalog = (1...8).map { "character_\($0)" }
         let original = ProContentAccess(characterIDs: catalog, danceIDs: [])
