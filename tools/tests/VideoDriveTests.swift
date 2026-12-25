@@ -100,6 +100,7 @@ final class VideoDriveTests: XCTestCase {
         let store = VideoImportStore()
         let old = try await select(first, in: store)
         let new = try await select(second, in: store)
+        XCTAssertFalse(store.hasAudio)
         XCTAssertNotEqual(old, new)
         XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: new.path))
@@ -197,6 +198,28 @@ final class VideoDriveTests: XCTestCase {
             NSUnderlyingErrorKey: CocoaError(.fileWriteOutOfSpace)
         ])
         XCTAssertTrue(VideoImportError.message(for: wrapped).contains("free space"))
+    }
+
+    func testFailedWarmupCanRetryAndRecordingNeedsCurrentPose() async throws {
+        let video = try await makeMovie()
+        PoseLandmarkerService.control.reset(failFirstLoad: true)
+        let model = VideoPoseViewModel()
+        defer { model.stop() }
+        model.load(url: video)
+        try await waitUntil { model.needsRetry }
+        XCTAssertFalse(model.canRecord)
+        XCTAssertFalse(model.isModelReady)
+
+        model.load(url: video)
+        XCTAssertFalse(model.needsRetry)
+        XCTAssertFalse(model.canRecord)
+        try await waitUntil { model.canRecord }
+        XCTAssertNotNil(model.poseTime)
+        PoseLandmarkerService.control.losePerson()
+        try await waitUntil { !model.canRecord }
+        XCTAssertTrue(model.landmarks.isEmpty)
+        XCTAssertNil(model.poseTime)
+        XCTAssertTrue(model.isRunning)
     }
 
     func testStopDuringMetadataPreparationCannotRestartPlayer() async throws {

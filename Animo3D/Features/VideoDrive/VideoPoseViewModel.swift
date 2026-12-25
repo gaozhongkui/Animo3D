@@ -23,6 +23,15 @@ final class VideoPoseViewModel: ObservableObject {
     @Published var status: String = L("Preparing motion analysis...")
     /// Whether processing is in progress.
     @Published var isRunning = false
+    @Published private(set) var needsRetry = false
+    private(set) var poseTime: TimeInterval?
+    // A stalled player may never deliver another empty detection to clear the last skeleton.
+    private static let poseTimeout: TimeInterval = 0.6
+    private var lastDetectionTime: CFTimeInterval = 0
+
+    var canRecord: Bool {
+        isRunning && isModelReady && poseTime != nil && !landmarks.isEmpty
+    }
 
     /// The 33 3D world coordinates (meters) of each frame, used to drive the 3D model. Called back on the main thread.
     var onWorld: (([simd_float3]) -> Void)?
@@ -46,7 +55,9 @@ final class VideoPoseViewModel: ObservableObject {
 
     private var setupTask: Task<Void, Never>?
     private var inferenceTask: Task<Void, Never>?
-    private let modelTask: Task<PoseLandmarkerService, Error>
+    private var modelTask: Task<PoseLandmarkerService, Error>?
+    private var itemStatusObserver: NSKeyValueObservation?
+    private var playbackFailureObserver: NSObjectProtocol?
     private let orientationLoader: @Sendable (AVAsset) async -> UIImage.Orientation
     private var sessionID = UUID()
 
@@ -57,7 +68,11 @@ final class VideoPoseViewModel: ObservableObject {
     ) {
         self.orientationLoader = orientationLoader
         // One warmup per view model. It may finish offscreen, but never publishes UI or starts playback.
-        modelTask = Task.detached(priority: .userInitiated) {
+        modelTask = Self.prepareModel()
+    }
+
+    private static func prepareModel() -> Task<PoseLandmarkerService, Error> {
+        Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
             let service = try PoseLandmarkerService()
             try Task.checkCancellation()
@@ -68,16 +83,18 @@ final class VideoPoseViewModel: ObservableObject {
     deinit {
         setupTask?.cancel()
         inferenceTask?.cancel()
-        modelTask.cancel()
+        modelTask?.cancel()
         displayLink?.invalidate()
         if let playerObserverToken { NotificationCenter.default.removeObserver(playerObserverToken) }
+        if let playbackFailureObserver { NotificationCenter.default.removeObserver(playbackFailureObserver) }
     }
 
     func load(url: URL) {
         stop()
         let session = sessionID
         let loader = orientationLoader
-        let model = modelTask
+        let model = modelTask ?? Self.prepareModel()
+        modelTask = model
         status = L("Preparing motion analysis...")
         setupTask = Task { [weak self] in
             let asset = AVURLAsset(url: url)
@@ -93,6 +110,8 @@ final class VideoPoseViewModel: ObservableObject {
                 self.setupTask = nil
             } catch {
                 guard !Task.isCancelled, let self, self.sessionID == session else { return }
+                self.modelTask = nil
+                self.needsRetry = true
                 self.status = String(format: L("Failed to load model: %@"), error.localizedDescription)
                 self.setupTask = nil
             }
@@ -107,6 +126,17 @@ final class VideoPoseViewModel: ObservableObject {
         let output = AVPlayerItemVideoOutput(pixelBufferAttributes: attributes)
         item.add(output)
         videoOutput = output
+        itemStatusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor [weak self] in self?.playbackFailed(session: session) }
+        }
+        playbackFailureObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.playbackFailed(session: session) }
+        }
         player.replaceCurrentItem(with: item)
 
         playerObserverToken = NotificationCenter.default.addObserver(
@@ -131,6 +161,13 @@ final class VideoPoseViewModel: ObservableObject {
         status = L("Detecting… (BlazePose Heavy)")
     }
 
+    private func playbackFailed(session: UUID) {
+        guard sessionID == session else { return }
+        stop()
+        status = L("This file doesn't contain a playable video. Choose another video.")
+        needsRetry = true
+    }
+
     private func startDisplayLink() {
         displayLink?.invalidate()
         let link = DisplayLinkProxy.create(target: self) { [weak self] _ in
@@ -142,11 +179,18 @@ final class VideoPoseViewModel: ObservableObject {
     }
 
     @objc private func onFrame() {
+        if poseTime != nil, CACurrentMediaTime() - lastDetectionTime > Self.poseTimeout {
+            clearPose()
+        }
         guard isRunning, !isProcessing, let output = videoOutput, let service else { return }
         let time = player.currentTime()
         guard output.hasNewPixelBuffer(forItemTime: time) else { return }
-        guard let pixelBuffer = output.copyPixelBuffer(forItemTime: time,
-                                                       itemTimeForDisplay: nil) else { return }
+        var displayTime = CMTime.invalid
+        guard let pixelBuffer = output.copyPixelBuffer(
+            forItemTime: time,
+            itemTimeForDisplay: &displayTime
+        ) else { return }
+        let frameTime = displayTime.isNumeric ? displayTime.seconds : time.seconds
 
         isProcessing = true
         monotonicMs += 33
@@ -161,18 +205,35 @@ final class VideoPoseViewModel: ObservableObject {
                 timestampMs: timestamp
             )
             let cancelled = Task.isCancelled
-            await self?.finishInference(result, cancelled: cancelled, session: session)
+            await self?.finishInference(result, frameTime: frameTime, cancelled: cancelled, session: session)
         }
     }
 
-    private func finishInference(_ result: PoseFrameResult?, cancelled: Bool, session: UUID) {
+    private func finishInference(
+        _ result: PoseFrameResult?,
+        frameTime: TimeInterval,
+        cancelled: Bool,
+        session: UUID
+    ) {
         // Keep the lock until native inference really finishes, even after stop/load.
         // Starting a second detect on the same MediaPipe instance would race its video state.
         isProcessing = false
         inferenceTask = nil
-        guard !cancelled, isRunning, sessionID == session, let result else { return }
-        landmarks = result.normalized.first ?? []
-        if let world = result.world.first { onWorld?(world) }
+        guard !cancelled, isRunning, sessionID == session else { return }
+        guard let points = result?.normalized.first, points.count >= 33,
+              let world = result?.world.first, world.count >= 33, frameTime.isFinite else {
+            clearPose()
+            return
+        }
+        lastDetectionTime = CACurrentMediaTime()
+        poseTime = frameTime
+        landmarks = points
+        onWorld?(world)
+    }
+
+    private func clearPose() {
+        poseTime = nil
+        if !landmarks.isEmpty { landmarks = [] }
     }
 
     func stop() {
@@ -188,9 +249,16 @@ final class VideoPoseViewModel: ObservableObject {
             NotificationCenter.default.removeObserver(token)
             playerObserverToken = nil
         }
+        itemStatusObserver = nil
+        if let playbackFailureObserver {
+            NotificationCenter.default.removeObserver(playbackFailureObserver)
+            self.playbackFailureObserver = nil
+        }
         videoOutput = nil
         player.replaceCurrentItem(with: nil)
-        landmarks = []
+        clearPose()
+        needsRetry = false
+        isModelReady = false
         isRunning = false
         status = L("Select a video")
     }

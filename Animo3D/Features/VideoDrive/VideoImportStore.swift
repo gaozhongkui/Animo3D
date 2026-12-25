@@ -6,6 +6,7 @@ final class VideoImportStore: ObservableObject {
     typealias ImportOperation = @Sendable () async throws -> ImportedVideoFile?
 
     @Published private(set) var selection: ImportedVideoFile?
+    @Published private(set) var hasAudio = false
     @Published private(set) var isImporting = false
     @Published var errorMessage: String?
 
@@ -26,9 +27,10 @@ final class VideoImportStore: ObservableObject {
             do {
                 guard let file = try await operation() else { throw VideoImportError.unreadable }
                 try Task.checkCancellation()
-                try await file.validate()
+                let hasAudio = try await file.validateAndCheckAudio()
                 guard !Task.isCancelled, let self, self.generation == request else { return }
                 // Until validation succeeds, selection continues to own the original video.
+                self.hasAudio = hasAudio
                 self.selection = file
                 self.isImporting = false
                 self.importTask = nil

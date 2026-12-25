@@ -49,7 +49,8 @@ nonisolated final class ImportedVideoFile: Transferable, Sendable {
         }
     }
 
-    func validate() async throws {
+    /// Validate playback before exposing the selection and report whether to offer source audio.
+    func validateAndCheckAudio() async throws -> Bool {
         do {
             let asset = AVURLAsset(url: url)
             let tracks = try await asset.loadTracks(withMediaType: .video)
@@ -59,6 +60,8 @@ nonisolated final class ImportedVideoFile: Transferable, Sendable {
             guard !tracks.isEmpty, playable, duration.seconds.isFinite, duration.seconds > 0 else {
                 throw VideoImportError.unplayable
             }
+            let audio = try await asset.loadTracks(withMediaType: .audio)
+            return !audio.isEmpty
         } catch {
             try Task.checkCancellation()
             throw VideoImportError.unplayable

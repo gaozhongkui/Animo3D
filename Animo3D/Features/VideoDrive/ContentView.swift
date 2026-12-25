@@ -54,6 +54,9 @@ struct VideoDriveView: View {
     @StateObject private var recorder = SceneViewRecorder()
     @StateObject private var holder = SceneHolder()
     @State private var arMode = false
+    @State private var arPlaced = false
+    @State private var arCoaching = false
+    @State private var includeSourceAudio = true
     @State private var shareURL: URL?
     @State private var showShare = false
     @StateObject private var recordingOutput = RecordingOutput()
@@ -112,7 +115,7 @@ struct VideoDriveView: View {
                     vm.stop()
                     stage.pause()
                 }
-            } else if isVisible, scenePhase == .active, step == .perform, let videoURL {
+            } else if !recordingBusy, isVisible, scenePhase == .active, step == .perform, let videoURL {
                 stage.resume()
                 vm.load(url: videoURL)
             }
@@ -130,6 +133,13 @@ struct VideoDriveView: View {
             if let url, isVisible, scenePhase == .active, step == .video { setupPreview(url) }
         }
         .videoImportFeedback(source: source)
+        .onChange(of: arMode) { _ in
+            arPlaced = false
+            arCoaching = false
+        }
+        .onChange(of: vm.needsRetry) { failed in
+            if failed && recorder.isRecording { stopRecording() }
+        }
         .onAppear {
             isVisible = true
             resumePlayback()
@@ -308,9 +318,14 @@ struct VideoDriveView: View {
         ZStack {
             Group {
                 if arMode {
-                    ARCharacterView(controller: stage.controller,
-                                    onAttach: { stage.rebaseRetarget() },
-                                    onRelocated: { stage.rebaseRetarget() }, holder: holder)
+                    ARCharacterView(
+                        controller: stage.controller,
+                        onAttach: { stage.rebaseRetarget() },
+                        onPlaced: { _ in arPlaced = true },
+                        onRelocated: { stage.rebaseRetarget() },
+                        onCoaching: { arCoaching = $0 },
+                        holder: holder
+                    )
                 } else {
                     CharacterSceneView(controller: stage.controller,
                                        onAttach: { stage.rebaseRetarget() }, holder: holder)
@@ -319,17 +334,30 @@ struct VideoDriveView: View {
             .id(arMode)   // Rebuilt only when switching between screen and AR
             .ignoresSafeArea()
 
-            if arMode { ARCoachView().transition(.opacity) }
+            if arMode && !arPlaced && !arCoaching {
+                ARCoachView().transition(.opacity)
+            }
 
             VStack(spacing: 0) {
                 HStack {
                     CircleButton(system: "chevron.left") { back() }
                     Spacer()
+                    if source.hasAudio {
+                        CircleButton(system: includeSourceAudio ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                            includeSourceAudio.toggle()
+                            vm.player.isMuted = !includeSourceAudio
+                        }
+                        .accessibilityLabel(Text("Source"))
+                        .accessibilityAddTraits(includeSourceAudio ? .isSelected : [])
+                        .disabled(recordingBusy)
+                    }
                     Picker("", selection: $arMode) {
                         Text("Screen").tag(false)
                         Text("AR").tag(true)
                     }
-                    .pickerStyle(.segmented).frame(width: 130)
+                    .pickerStyle(.segmented)
+                    .frame(width: 130)
+                    .disabled(recordingBusy)
                 }
                 .padding(.horizontal, 16).padding(.top, 6)
 
@@ -342,12 +370,7 @@ struct VideoDriveView: View {
                 Spacer()
 
                 VStack(spacing: 12) {
-                    // What the user needs to know is simply whether the motion is being picked up.
-                    Label(vm.landmarks.isEmpty ? "Looking for a person…" : "Motion locked",
-                          systemImage: vm.landmarks.isEmpty ? "person.fill.questionmark" : "figure.walk.motion")
-                        .font(.caption)
-                        .foregroundStyle(vm.landmarks.isEmpty ? Color.white.opacity(0.7) : Color.green)
-
+                    trackingStatus
                     recordButton
                 }
                 .padding(.bottom, 28)
@@ -358,6 +381,39 @@ struct VideoDriveView: View {
                         .ignoresSafeArea(edges: .bottom)
                 )
             }
+        }
+    }
+
+    private var recordingBusy: Bool {
+        recorder.isRecording || recorder.isFinishing || recordingOutput.isProcessing
+    }
+
+    private var canStartRecording: Bool {
+        !recordingBusy && vm.canRecord && (!arMode || arPlaced)
+    }
+
+    @ViewBuilder
+    private var trackingStatus: some View {
+        if vm.needsRetry {
+            Text(verbatim: vm.status)
+                .font(.callout)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
+            Button("Retry") { resumePlayback() }
+                .buttonStyle(.borderedProminent)
+                .disabled(recordingBusy)
+        } else if !vm.isModelReady {
+            ProgressView { Text(verbatim: vm.status) }
+                .tint(.white)
+                .foregroundStyle(.white)
+        } else {
+            Label(
+                vm.canRecord ? "Motion locked" : "Looking for a person…",
+                systemImage: vm.canRecord ? "figure.walk.motion" : "person.fill.questionmark"
+            )
+            .font(.caption)
+            .foregroundStyle(vm.canRecord ? Color.green : Color.white.opacity(0.8))
         }
     }
 
@@ -416,28 +472,37 @@ struct VideoDriveView: View {
         case .character(let id): chooseCharacter(id)
         case .perform: startPerform()
         case .record:
-            stage.resume()
-            if let videoURL { vm.load(url: videoURL) }
-            startRecording()
+            // A new playback session must acquire a fresh pose before a take can start.
+            resumePlayback()
         }
     }
 
     private func startRecording() {
-        guard requireCharacterAccess(for: .record) else { return }
+        guard canStartRecording, requireCharacterAccess(for: .record) else { return }
         guard let view = holder.scnView else {
             recordingOutput.reportRecordingError(RecordingError.sceneUnavailable)
             return
         }
         do {
-            try recorder.start(view: view, watermark: pro.isPro ? nil : "Livo 3D")
+            try recorder.start(
+                view: view,
+                watermark: pro.isPro ? nil : "Livo 3D",
+                audioPosition: { [vm] in vm.poseTime ?? vm.player.currentTime().seconds }
+            )
         } catch {
             recordingOutput.reportRecordingError(error)
         }
     }
 
     private func stopRecording() {
-        recorder.stop { result in
-            Task { await recordingOutput.process(result) }
+        let clip = source.hasAudio && includeSourceAudio ? source.selection : nil
+        let startOffset = recorder.audioStartOffset
+        recorder.stop { [recordingOutput] result in
+            Task {
+                // Leaving the studio can release the picker while the export still reads its file.
+                defer { withExtendedLifetime(clip) {} }
+                await recordingOutput.process(result, audio: clip?.url, startOffset: startOffset)
+            }
         }
     }
 
@@ -464,7 +529,8 @@ struct VideoDriveView: View {
             .frame(width: 80, height: 80)
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: recorder.isRecording)
         }
-        .disabled(recordingOutput.isProcessing || recorder.isFinishing)
+        .disabled(!recorder.isRecording && !canStartRecording)
+        .opacity(canStartRecording || recordingBusy ? 1 : 0.45)
     }
 
     // MARK: Bottom button

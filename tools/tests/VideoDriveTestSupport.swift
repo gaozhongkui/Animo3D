@@ -11,7 +11,9 @@ nonisolated enum SketchfabClient {
 // display links, file transfers and AVFoundation validation.
 nonisolated final class PoseLandmarkerService: @unchecked Sendable {
     static let control = DetectionControl()
-    init() throws {}
+    init() throws {
+        if Self.control.consumeLoadFailure() { throw CocoaError(.fileReadCorruptFile) }
+    }
 
     func detect(pixelBuffer: CVPixelBuffer, orientation: UIImage.Orientation, timestampMs: Int) -> PoseFrameResult? {
         Self.control.detect(timestamp: timestampMs)
@@ -23,20 +25,38 @@ nonisolated final class DetectionControl: @unchecked Sendable {
     private var shouldBlockFirst = false
     private var released = false
     private var started: ((Int) -> Void)?
+    private var failNextLoad = false
+    private var personVisible = true
     private var calls = 0
     private var active = 0
     private var maximumActive = 0
     private var clock: [Int] = []
 
-    func reset(blockFirst: Bool = false, onStarted: ((Int) -> Void)? = nil) {
+    func reset(blockFirst: Bool = false, failFirstLoad: Bool = false, onStarted: ((Int) -> Void)? = nil) {
         condition.lock()
         shouldBlockFirst = blockFirst
+        failNextLoad = failFirstLoad
+        personVisible = true
         released = false
         started = onStarted
         calls = 0
         active = 0
         maximumActive = 0
         clock = []
+        condition.unlock()
+    }
+
+    func consumeLoadFailure() -> Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        let failed = failNextLoad
+        failNextLoad = false
+        return failed
+    }
+
+    func losePerson() {
+        condition.lock()
+        personVisible = false
         condition.unlock()
     }
 
@@ -53,7 +73,7 @@ nonisolated final class DetectionControl: @unchecked Sendable {
         return (calls, maximumActive, clock)
     }
 
-    func detect(timestamp: Int) -> PoseFrameResult {
+    func detect(timestamp: Int) -> PoseFrameResult? {
         condition.lock()
         calls += 1
         let number = calls
@@ -66,10 +86,13 @@ nonisolated final class DetectionControl: @unchecked Sendable {
         condition.lock()
         while shouldBlockFirst && number == 1 && !released { condition.wait() }
         active -= 1
+        let detected = personVisible
         condition.unlock()
+        guard detected else { return nil }
+        let point = NormalizedLandmarkLite(x: CGFloat(number), y: 0.5, visibility: 1)
         return PoseFrameResult(
-            normalized: [[NormalizedLandmarkLite(x: CGFloat(number), y: 0.5, visibility: 1)]],
-            world: [[simd_float3(Float(number), 0, 0)]]
+            normalized: [Array(repeating: point, count: 33)],
+            world: [Array(repeating: simd_float3(Float(number), 0, 0), count: 33)]
         )
     }
 }

@@ -45,10 +45,11 @@ final class SceneViewRecorder: ObservableObject {
     private var link: CADisplayLink?
     private weak var view: SCNView?
     private var size = CGSize.zero
-    /// When the first frame was captured, and the last presentation time written. Frames are
-    /// timestamped from the clock, not counted, so the two have to be remembered across ticks.
+    /// Sample the preview clock on the first frame, after the writer and renderer are ready.
+    private(set) var audioStartOffset: TimeInterval = 0
+    private var audioPosition: (() -> TimeInterval)?
     private var startTimestamp: CFTimeInterval = 0
-    private var lastPTS = CMTime.zero
+    private var lastPTS = CMTime.invalid
     /// Offscreen renderer used for the plain stage. Reused: building one per frame would cost more
     /// than the render it does.
     private var offscreen: SCNRenderer?
@@ -71,7 +72,11 @@ final class SceneViewRecorder: ObservableObject {
     /// The view's own frame rate before recording lowered it, or nil if it was left alone.
     private var previousViewFPS: Int?
 
-    func start(view: SCNView, watermark: String? = nil) throws {
+    func start(
+        view: SCNView,
+        watermark: String? = nil,
+        audioPosition: (() -> TimeInterval)? = nil
+    ) throws {
         guard !isRecording, !isFinishing else { throw RecordingError.busy }
         guard view.scene != nil, view.bounds.width > 0, view.bounds.height > 0 else {
             throw RecordingError.sceneUnavailable
@@ -141,7 +146,9 @@ final class SceneViewRecorder: ObservableObject {
         framesWritten = 0
         encodingError = nil
         startTimestamp = 0
-        lastPTS = .zero
+        audioStartOffset = 0
+        self.audioPosition = audioPosition
+        lastPTS = .invalid
         prepareWatermark()
 
         // An offscreen renderer that draws straight at the capture size.
@@ -205,10 +212,16 @@ final class SceneViewRecorder: ObservableObject {
         //
         // Elapsed time also keeps the audio mix honest: VideoAudioMixer lays the track against the
         // video's duration, so a video that ran short desynchronised the music as well.
-        if startTimestamp == 0 { startTimestamp = link.timestamp }
+        if startTimestamp == 0 {
+            startTimestamp = link.timestamp
+            audioStartOffset = audioPosition?() ?? 0
+            audioPosition = nil
+        }
         var pts = CMTime(seconds: max(0, link.timestamp - startTimestamp), preferredTimescale: 600)
         // Presentation times have to strictly increase; two ticks inside one 1/600s would not.
-        if pts <= lastPTS { pts = lastPTS + CMTime(value: 1, timescale: 600) }
+        if lastPTS.isValid && pts <= lastPTS {
+            pts = lastPTS + CMTime(value: 1, timescale: 600)
+        }
 
         // Two frames in flight is enough to keep the encoder busy without letting a backlog build.
         pendingLock.lock()
@@ -297,6 +310,7 @@ final class SceneViewRecorder: ObservableObject {
         }
         isRecording = false
         isFinishing = true
+        audioPosition = nil
         link?.invalidate()
         link = nil
         offscreen = nil

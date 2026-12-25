@@ -2,6 +2,7 @@
 """Check the built app, not just project settings. Does not submit or validate with Apple servers."""
 
 import argparse
+import json
 import plistlib
 import re
 import subprocess
@@ -14,6 +15,25 @@ def check(condition, description):
     print(f"PASS: {description}")
 
 
+def verify_offline_catalog(app):
+    locations = [app, app / "Res", app / "Res/builtin"]
+
+    def bundled(name):
+        return next((folder / name for folder in locations if (folder / name).is_file()), None)
+
+    path = bundled("OfflineCatalog.json")
+    check(path is not None, "Offline catalog is included")
+    catalog = json.loads(path.read_text())
+    check(catalog["schema"] == 2 and catalog["revision"] == -1, "Offline catalog accepts online updates")
+    for kind, key in [("character", "model"), ("dance", "clip")]:
+        identifier = catalog["builtin"][kind]
+        entries = catalog[kind + "s"]
+        entry = next((item for item in entries if item["id"] == identifier), None)
+        check(entry and entry.get("name") and entry.get(key), f"Offline {kind} is configured")
+        asset = bundled(Path(entry[key]).name)
+        check(asset and asset.stat().st_size > 0, f"Offline {kind} file is included")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path, help="Path to Animo3D.app or its .xcarchive")
@@ -23,6 +43,7 @@ def main():
         app = app / "Products/Applications/Animo3D.app"
     info = plistlib.loads((app / "Info.plist").read_bytes())
 
+    verify_offline_catalog(app)
     sdk = re.search(r"iphoneos(\d+)", info.get("DTSDKName", ""))
     check(sdk is not None and int(sdk.group(1)) >= 26, "iOS SDK meets Apple's published minimum of 26 (checked 2026-12-10)")
     check("iPhoneOS" in info.get("CFBundleSupportedPlatforms", []), "Built for iOS devices")

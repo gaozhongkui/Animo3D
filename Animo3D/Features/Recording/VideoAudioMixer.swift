@@ -13,13 +13,46 @@
 
 import Foundation
 import AVFoundation
-import UIKit
 
 enum VideoAudioMixer {
+    // Use the asset timeline for looping. A movie's audio can start late or end
+    // before its video, and those silent intervals must survive every loop.
+    private static func insertAudio(
+        _ source: AVAssetTrack,
+        into track: AVMutableCompositionTrack,
+        startOffset: TimeInterval,
+        loopDuration: CMTime,
+        videoDuration: CMTime
+    ) async throws {
+        let available = try await source.load(.timeRange)
+        guard available.isValid, !available.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        let seconds = startOffset.isFinite ? max(0, startOffset) : 0
+        var position = CMTime(
+            seconds: seconds.truncatingRemainder(dividingBy: loopDuration.seconds),
+            preferredTimescale: max(48_000, loopDuration.timescale)
+        )
+        if position >= loopDuration { position = .zero }
+
+        var cursor = CMTime.zero
+        while cursor < videoDuration {
+            try Task.checkCancellation()
+            let length = CMTimeMinimum(loopDuration - position, videoDuration - cursor)
+            let segment = CMTimeRange(start: position, duration: length)
+            let audible = CMTimeRangeGetIntersection(segment, otherRange: available)
+            if !audible.isEmpty {
+                try track.insertTimeRange(audible, of: source, at: cursor + (audible.start - position))
+            }
+            guard cursor + length > cursor else { throw CocoaError(.fileReadCorruptFile) }
+            cursor = cursor + length
+            position = .zero
+        }
+    }
+
     /// Require the selected audio to be usable; never report a silent export as music success.
     static func export(
         video videoURL: URL,
         audio audioURL: URL?,
+        startOffset: TimeInterval = 0,
         onProgress: ((Float) -> Void)? = nil
     ) async throws -> URL {
         let comp = AVMutableComposition()
@@ -55,17 +88,13 @@ enum VideoAudioMixer {
                       ) else {
                     throw CocoaError(.fileReadCorruptFile)
                 }
-                var cursor = CMTime.zero
-                while cursor < vDur {
-                    try Task.checkCancellation()
-                    let chunk = CMTimeMinimum(audioDuration, vDur - cursor)
-                    try track.insertTimeRange(
-                        CMTimeRange(start: .zero, duration: chunk),
-                        of: source,
-                        at: cursor
-                    )
-                    cursor = cursor + chunk
-                }
+                try await insertAudio(
+                    source,
+                    into: track,
+                    startOffset: startOffset,
+                    loopDuration: audioDuration,
+                    videoDuration: vDur
+                )
             }
 
             let out = FileManager.default.temporaryDirectory.appendingPathComponent("out_\(UUID().uuidString).mp4")

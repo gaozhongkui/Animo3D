@@ -101,6 +101,25 @@ def vrma_duration(path):
     return longest
 
 
+def write_offline_catalog(index, directory):
+    """Ship only the entries backed by local files, without remote card art."""
+    pair = index["builtin"]
+    character = next(item for item in index["characters"] if item["id"] == pair["character"])
+    dance = next(item for item in index["dances"] if item["id"] == pair["dance"])
+    offline = {
+        "schema": index["schema"],
+        "revision": -1,
+        "baseUrl": index["baseUrl"],
+        "builtin": pair,
+        "characters": [{key: character[key] for key in ("id", "name", "model")}],
+        "dances": [{key: dance[key] for key in ("id", "name", "clip", "duration") if key in dance}],
+    }
+    path = os.path.join(directory, "OfflineCatalog.json")
+    with open(path, "w", encoding="utf-8") as output:
+        json.dump(offline, output, indent=2, ensure_ascii=False)
+        output.write("\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", required=True,
@@ -290,6 +309,9 @@ def main():
     out = os.path.abspath(args.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     json.dump(index, open(out, "w"), indent=1, ensure_ascii=False)
+
+    if builtin and out == os.path.join(ROOT, "dist", "index.json"):
+        write_offline_catalog(index, bdir)
 
     total = sum(os.path.getsize(p) for p, _ in uploads)
     print(f"wrote {out}  (schema {SCHEMA}, revision {revision})")

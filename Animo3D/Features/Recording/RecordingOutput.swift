@@ -6,7 +6,12 @@ import Darwin
 /// Saves the original before music export, and keeps enough context to retry the failed step.
 @MainActor
 final class RecordingOutput: ObservableObject {
-    typealias AudioExporter = @MainActor (URL, URL, @escaping (Float) -> Void) async throws -> URL
+    struct AudioSource {
+        let url: URL
+        let startOffset: TimeInterval
+    }
+
+    typealias AudioExporter = @MainActor (URL, AudioSource, @escaping (Float) -> Void) async throws -> URL
 
     struct Issue: Identifiable {
         enum Stage { case recording, saving, music }
@@ -24,9 +29,9 @@ final class RecordingOutput: ObservableObject {
     }
 
     private enum Recovery {
-        case saveOriginal(URL, audio: URL?)
-        case mix(URL, audio: URL)
-        case saveMixed(URL, original: URL, audio: URL)
+        case saveOriginal(URL, audio: AudioSource?)
+        case mix(URL, audio: AudioSource)
+        case saveMixed(URL, original: URL, audio: AudioSource)
     }
 
     @Published private(set) var isProcessing = false
@@ -48,7 +53,12 @@ final class RecordingOutput: ObservableObject {
             catch { NSLog("[Recording] original cleanup failed: %@", error.localizedDescription) }
         },
         exportAudio: @escaping AudioExporter = { video, audio, progress in
-            try await VideoAudioMixer.export(video: video, audio: audio, onProgress: progress)
+            try await VideoAudioMixer.export(
+                video: video,
+                audio: audio.url,
+                startOffset: audio.startOffset,
+                onProgress: progress
+            )
         }
     ) {
         self.save = save
@@ -72,7 +82,11 @@ final class RecordingOutput: ObservableObject {
         )
     }
 
-    func process(_ result: Result<URL, Error>, audio: URL? = nil) async {
+    func process(
+        _ result: Result<URL, Error>,
+        audio: URL? = nil,
+        startOffset: TimeInterval = 0
+    ) async {
         guard !isProcessing else { return }
         issue = nil
         recovery = nil
@@ -81,7 +95,8 @@ final class RecordingOutput: ObservableObject {
         case .failure(let error):
             reportRecordingError(error)
         case .success(let recording):
-            await perform(.saveOriginal(recording, audio: audio))
+            let source = audio.map { AudioSource(url: $0, startOffset: startOffset) }
+            await perform(.saveOriginal(recording, audio: source))
         }
     }
 
@@ -135,7 +150,7 @@ final class RecordingOutput: ObservableObject {
         }
     }
 
-    private func mix(_ original: URL, audio: URL) async {
+    private func mix(_ original: URL, audio: AudioSource) async {
         let started = CFAbsoluteTimeGetCurrent()
         let exportID = UUID()
         activeExportID = exportID
@@ -165,7 +180,7 @@ final class RecordingOutput: ObservableObject {
         }
     }
 
-    private func saveMixed(_ mixed: URL, original: URL, audio: URL) {
+    private func saveMixed(_ mixed: URL, original: URL, audio: AudioSource) {
         do {
             let saved = try save(mixed)
             // The original is removed only after its replacement has been saved successfully.

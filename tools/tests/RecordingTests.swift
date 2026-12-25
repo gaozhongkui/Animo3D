@@ -29,6 +29,21 @@ final class RecordingTests: XCTestCase {
         )
     }
 
+    private func assertOnlyWork(
+        _ expected: URL,
+        in store: WorksStore,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        // Directory enumeration may return /private/var for a temporary URL under /var.
+        XCTAssertEqual(
+            store.works.map { $0.resolvingSymlinksInPath() },
+            [expected.resolvingSymlinksInPath()],
+            file: file,
+            line: line
+        )
+    }
+
     func testFailedSavePreservesSourceAndCanRetry() throws {
         let source = try makeFile()
         let destination = try makeFile("blocked")
@@ -38,7 +53,7 @@ final class RecordingTests: XCTestCase {
         try FileManager.default.removeItem(at: destination)
         let saved = try store.add(from: source)
         XCTAssertEqual(try Data(contentsOf: saved), Data("recorded video".utf8))
-        XCTAssertEqual(store.works, [saved])
+        assertOnlyWork(saved, in: store)
     }
 
     func testCompletedDraftIsRecoveredOnceAndUnfinishedCaptureIsIgnored() throws {
@@ -52,7 +67,7 @@ final class RecordingTests: XCTestCase {
         XCTAssertEqual(store.works.count, 1)
         let recovered = try store.add(from: completed)
         store.reload()
-        XCTAssertEqual(store.works, [recovered])
+        assertOnlyWork(recovered, in: store)
         XCTAssertTrue(FileManager.default.fileExists(atPath: unfinished.path))
     }
 
@@ -62,7 +77,7 @@ final class RecordingTests: XCTestCase {
         let output = RecordingOutput(
             save: { try store.add(from: $0) },
             exportAudio: { original, _, _ in
-                XCTAssertTrue(store.works.contains(original))
+                self.assertOnlyWork(original, in: store)
                 XCTAssertTrue(FileManager.default.fileExists(atPath: original.path))
                 throw CocoaError(.fileReadCorruptFile)
             }
@@ -84,20 +99,25 @@ final class RecordingTests: XCTestCase {
         let output = RecordingOutput(
             save: { try store.add(from: $0) },
             removeOriginal: { _ = try? store.delete($0) },
-            exportAudio: { _, _, _ in
+            exportAudio: { _, audio, _ in
+                XCTAssertEqual(audio.startOffset, 2.75)
                 attempts += 1
                 if attempts == 1 { throw CocoaError(.fileReadCorruptFile) }
                 return mixed
             }
         )
-        await output.process(.success(source), audio: root.appendingPathComponent("music.m4a"))
+        await output.process(
+            .success(source),
+            audio: root.appendingPathComponent("music.m4a"),
+            startOffset: 2.75
+        )
         let original = try XCTUnwrap(output.savedOriginal)
         await output.retry()
         let saved = try XCTUnwrap(output.finished?.url)
         XCTAssertNil(output.issue)
         XCTAssertTrue(FileManager.default.fileExists(atPath: saved.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: original.path))
-        XCTAssertEqual(store.works, [saved])
+        assertOnlyWork(saved, in: store)
         XCTAssertEqual(attempts, 2)
     }
 
@@ -241,8 +261,11 @@ final class RecordingTests: XCTestCase {
         // Let the preview render first, as it does before the user presses Record in the App.
         try await Task.sleep(nanoseconds: 400_000_000)
         let recorder = SceneViewRecorder(outputDirectory: root)
-        try recorder.start(view: view)
+        var position = 1.0
+        try recorder.start(view: view, audioPosition: { position })
+        position = 2.75
         try await Task.sleep(nanoseconds: 1_200_000_000)
+        XCTAssertEqual(recorder.audioStartOffset, 2.75)
         let result = await withCheckedContinuation { continuation in
             recorder.stop { continuation.resume(returning: $0) }
         }
@@ -278,10 +301,20 @@ final class RecordingTests: XCTestCase {
         #endif
         let original = try await recordMovie()
         let audio = try XCTUnwrap(Bundle.main.url(forResource: "music_sample_beat", withExtension: "m4a"))
-        let mixed = try await VideoAudioMixer.export(video: original, audio: audio)
+        let duration = try await AVURLAsset(url: audio).load(.duration)
+        let mixed = try await VideoAudioMixer.export(
+            video: original,
+            audio: audio,
+            startOffset: duration.seconds * 2 - 0.1
+        )
         defer { try? FileManager.default.removeItem(at: mixed) }
-        let tracks = try await AVURLAsset(url: mixed).loadTracks(withMediaType: .audio)
+        let asset = AVURLAsset(url: mixed)
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        let track = try XCTUnwrap(tracks.first)
+        let range = try await track.load(.timeRange)
+        let videoDuration = try await asset.load(.duration)
         XCTAssertEqual(tracks.count, 1)
+        XCTAssertEqual(range.duration.seconds, videoDuration.seconds, accuracy: 0.08)
         XCTAssertTrue(FileManager.default.fileExists(atPath: original.path))
     }
 

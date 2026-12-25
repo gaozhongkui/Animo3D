@@ -61,6 +61,8 @@ final class MusicController: ObservableObject {
     @Published private(set) var current: MusicTrack?
     private var player: AVAudioPlayer?
 
+    var playbackTime: TimeInterval { player?.currentTime ?? 0 }
+
     func play(_ track: MusicTrack) {
         stop()
         startPlayback(at: track.url, track: track)

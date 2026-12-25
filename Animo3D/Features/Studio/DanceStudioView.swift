@@ -172,6 +172,7 @@ struct DanceStudioView: View {
         .onChange(of: arMode) { _ in
             arContainer = nil
             arPlaced = false
+            arCoaching = false
             vfx.remove()
         }
         .onChange(of: step) { s in
@@ -197,13 +198,14 @@ struct DanceStudioView: View {
                     music.stop()
                     stage.pause()
                 }
-            } else if step == .perform {
+            } else if step == .perform, !recorder.isRecording {
                 stage.resume()
                 if let selectedMusic { music.play(selectedMusic) }
                 applyStage(stageID)
             }
         }
         .onChange(of: scenePhase) { phase in
+            if phase != .active && recorder.isRecording { stopRecording() }
             if phase == .active,
                !pro.characterLocked(character, in: contentAccess),
                !pro.danceLocked(dance, in: contentAccess) {
@@ -852,15 +854,23 @@ struct DanceStudioView: View {
         .buttonStyle(.plain)
     }
 
+    private var waitingForPlacement: Bool {
+        arMode && !arPlaced && !recorder.isRecording
+    }
+
     private func startRecording() {
-        guard requireCurrentAccess(for: .record) else { return }
+        guard !waitingForPlacement, requireCurrentAccess(for: .record) else { return }
         if !pro.isPro { stage.controller.stage = CharacterSceneController.Stage.plaza }
         guard let view = holder.scnView else {
             recordingOutput.reportRecordingError(RecordingError.sceneUnavailable)
             return
         }
         do {
-            try recorder.start(view: view, watermark: pro.isPro ? nil : "Livo 3D")
+            try recorder.start(
+                view: view,
+                watermark: pro.isPro ? nil : "Livo 3D",
+                audioPosition: { [music] in music.playbackTime }
+            )
             recordStartedAt = Date()
             Track.log(.recordStarted, [
                 "character": character,
@@ -877,6 +887,7 @@ struct DanceStudioView: View {
         let seconds = recordStartedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
         recordStartedAt = nil
         let audio = selectedMusic?.url
+        let startOffset = recorder.audioStartOffset
         recorder.stop { result in
             let succeeded: Bool
             if case .success = result { succeeded = true } else { succeeded = false }
@@ -887,7 +898,7 @@ struct DanceStudioView: View {
                 "seconds": seconds,
                 "ok": succeeded ? "yes" : "no"
             ])
-            Task { await recordingOutput.process(result, audio: audio) }
+            Task { await recordingOutput.process(result, audio: audio, startOffset: startOffset) }
         }
     }
 
@@ -914,7 +925,8 @@ struct DanceStudioView: View {
             .frame(width: 80, height: 80)
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: recorder.isRecording)
         }
-        .disabled(recordingOutput.isProcessing || recorder.isFinishing)
+        .disabled(recordingOutput.isProcessing || recorder.isFinishing || waitingForPlacement)
+        .opacity(waitingForPlacement ? 0.45 : 1)
         .onChange(of: recorder.isRecording) { recording in
             // The camera move runs the whole time now, in preview as well as in the recording, so
             // the user is not surprised by motion that only appears in the exported clip. All this

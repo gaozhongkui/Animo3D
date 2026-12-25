@@ -17,7 +17,7 @@ struct Animo3DApp: App {
         Track.start()
         Track.setDeviceTier()
         Track.setPro(ProStore.shared.isPro)
-        // A usable cached catalog can open Home immediately; refresh still runs in the background.
+        // Either a cached catalog or the bundled pair lets Home open offline.
         _showMainView = State(initialValue: RemoteAssets.shared.state == .ready)
     }
 
@@ -31,8 +31,7 @@ struct Animo3DApp: App {
                     SplashView(isActive: $showMainView)
                 }
             }
-            // The index is the only asset config, and every grid needs it, so the fetch starts
-            // before the first screen is drawn rather than when a list first appears.
+            // Refresh the full catalog without blocking access to local content.
             .task { RemoteAssets.shared.start() }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {

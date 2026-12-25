@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "revision": -1,
+  "baseUrl": "https://dekbcnbakegjgbjxflxe.supabase.co/storage/v1/object/public/vrm-models/",
+  "builtin": {
+    "dance": "Hip_Hop_Dancing",
+    "character": "X_Bot"
+  },
+  "characters": [
+    {
+      "id": "X_Bot",
+      "name": "X Bot",
+      "model": "characters/char_X_Bot.scn"
+    }
+  ],
+  "dances": [
+    {
+      "id": "Hip_Hop_Dancing",
+      "name": "Hip Hop Dancing",
+      "clip": "dances/Hip_Hop_Dancing.vrma",
+      "duration": 6.37
+    }
+  ]
+}

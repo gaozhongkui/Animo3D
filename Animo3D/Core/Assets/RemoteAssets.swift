@@ -4,7 +4,7 @@
 //
 //  The asset catalog and the download cache behind it.
 //
-//  index.json (schema 2) is the only asset config in the project, and it covers exactly what has to
+//  index.json (schema 2) also generates a minimal OfflineCatalog.json, and it covers exactly what has to
 //  travel: character models, dance clips, and the character card art. Dance cards are not in here -
 //  they are rendered on device from the built-in character plus the dance's own clip. Everything
 //  bundled is bundled because it is fixed and small: the four music tracks, plus the one character
@@ -167,7 +167,7 @@ final class RemoteAssets: ObservableObject {
     @Published private(set) var notice: String?
     @Published private(set) var progress: [String: Double] = [:]
 
-    enum Source: String { case none, cache, network }
+    enum Source: String { case none, bundled, cache, network }
 
     /// What the UI should show. `.loading` covers the launch fetch; after `launchGrace` without a
     /// usable index it becomes `.unavailable`, so the home screen can say so instead of showing
@@ -224,6 +224,8 @@ final class RemoteAssets: ObservableObject {
         // launch fetch still runs and replaces it when the revision is newer.
         if let cat = decodeCatalog(try? Data(contentsOf: catalogCacheURL), from: "cache") {
             apply(cat, source: .cache)
+        } else if let offline = offlineCatalog() {
+            apply(offline, source: .bundled)
         } else if !userCharacters.isEmpty {
             characters = userCharacters
             charById = Dictionary(uniqueKeysWithValues: userCharacters.map { ($0.id, $0) })
@@ -252,6 +254,17 @@ final class RemoteAssets: ObservableObject {
     }
 
     // MARK: - Catalog
+
+    private func offlineCatalog() -> RemoteCatalog? {
+        guard let url = bundleURL(for: "OfflineCatalog.json"),
+              let catalog = decodeCatalog(try? Data(contentsOf: url), from: "bundle"),
+              let pair = catalog.builtin,
+              let character = catalog.characters.first(where: { $0.id == pair.character }),
+              let dance = catalog.dances.first(where: { $0.id == pair.dance }),
+              bundleURL(for: character.model.assetName) != nil,
+              bundleURL(for: dance.clip.assetName) != nil else { return nil }
+        return catalog
+    }
 
     /// Kick off the launch fetch. Called once from the app entry point, so the index is in flight
     /// before the first screen is on display.
@@ -282,14 +295,17 @@ final class RemoteAssets: ObservableObject {
         start()
     }
 
-    /// Fetch the index. Returns true once a usable catalog is in place.
+    /// Keep retrying when only the bundled pair is available.
     @discardableResult
     func refresh() async -> Bool {
         do {
             var request = URLRequest(url: indexURL)
             request.cachePolicy = .reloadIgnoringLocalCacheData
             let (data, _) = try await session.data(for: request)
-            guard let cat = decodeCatalog(data, from: "network") else { return catalog != nil }
+            try Task.checkCancellation()
+            guard let cat = decodeCatalog(data, from: "network") else {
+                return catalogSource == .network || catalogSource == .cache
+            }
             guard cat.revision >= (catalog?.revision ?? -1) else {
                 NSLog("[RemoteAssets] ignoring index revision %d, holding %d",
                       cat.revision, catalog?.revision ?? -1)
@@ -305,7 +321,7 @@ final class RemoteAssets: ObservableObject {
             // empty grids on every screen, and nothing anywhere says why.
             Track.log(.catalogFailed, ["reason": String(describing: type(of: error)),
                                        "holding": catalogSource.rawValue])
-            return catalog != nil
+            return catalogSource == .network || catalogSource == .cache
         }
     }
 
@@ -320,6 +336,10 @@ final class RemoteAssets: ObservableObject {
         guard cat.schema == RemoteCatalog.supportedSchema else {
             NSLog("[RemoteAssets] %@ index schema %d unsupported (this build reads %d)",
                   origin, cat.schema, RemoteCatalog.supportedSchema)
+            return nil
+        }
+        guard !cat.characters.isEmpty, !cat.dances.isEmpty else {
+            NSLog("[RemoteAssets] %@ index has no playable pair", origin)
             return nil
         }
         guard cat.baseUrl.hasSuffix("/"), !cat.baseUrl.contains("["),
