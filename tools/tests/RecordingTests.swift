@@ -197,6 +197,41 @@ final class RecordingTests: XCTestCase {
         XCTAssertFalse(output.canRetry)
     }
 
+    func testMovieFormatsRespectPixelBudgetAndEvenDimensions() {
+        let viewport = CGSize(width: 390, height: 844)
+        for side in [1280, 1920] {
+            for format in DanceMovieFormat.allCases {
+                let size = format.size(viewport: viewport, longSide: side)
+                XCTAssertTrue(Int(size.width).isMultiple(of: 2))
+                XCTAssertTrue(Int(size.height).isMultiple(of: 2))
+                XCTAssertLessThanOrEqual(size.width * size.height, CGFloat(side * side) * 9 / 16)
+                let ratio = size.width / size.height
+                switch format {
+                case .portrait: XCTAssertEqual(ratio, 9.0 / 16)
+                case .landscape: XCTAssertEqual(ratio, 16.0 / 9)
+                case .square: XCTAssertEqual(ratio, 1)
+                case .original: XCTAssertEqual(ratio, viewport.width / viewport.height, accuracy: 0.001)
+                }
+            }
+        }
+    }
+
+    func testMovieSamplesTheOpeningAndFinalPoseWithoutLoopGap() throws {
+        let size = CGSize(width: 720, height: 1280)
+        for fps in [20, 30] {
+            let plan = try XCTUnwrap(DanceMoviePlan(size: size, clipDuration: 6.37, speed: 0.88, fps: fps))
+            let times = (0..<plan.frameCount).map { plan.sampleTime(frame: $0) }
+            XCTAssertEqual(times.first, 0)
+            XCTAssertEqual(times.last, plan.clipDuration)
+            XCTAssertTrue(zip(times, times.dropFirst()).allSatisfy { $0 < $1 })
+            let duration = Double(plan.frameCount) / Double(fps)
+            XCTAssertEqual(duration, 6.37 / 0.88, accuracy: 1.0 / Double(fps))
+        }
+        for duration: Float in [0, -1, .nan, .infinity] {
+            XCTAssertNil(DanceMoviePlan(size: size, clipDuration: duration, speed: 1, fps: 30))
+        }
+    }
+
     func testRecorderRejectsUnavailableScene() {
         let recorder = SceneViewRecorder(outputDirectory: root)
         XCTAssertThrowsError(try recorder.start(view: SCNView()))
@@ -247,6 +282,81 @@ final class RecordingTests: XCTestCase {
         view.pointOfView = camera
         view.autoenablesDefaultLighting = true
         return view
+    }
+
+    func testAutomaticMovieWritesOneFramePerSampleAndEndsOnTime() async throws {
+        let view = makeSceneView()
+        let recorder = SceneViewRecorder(outputDirectory: root)
+        let plan = try XCTUnwrap(DanceMoviePlan(
+            size: CGSize(width: 180, height: 320),
+            clipDuration: 0.5,
+            speed: 1,
+            fps: 20
+        ))
+        var frames: [Int] = []
+        var progress: Float = 0
+        let url = try await recorder.renderMovie(
+            scene: XCTUnwrap(view.scene),
+            camera: XCTUnwrap(view.pointOfView),
+            plan: plan,
+            watermark: "Test",
+            prepareFrame: { frames.append($0) },
+            progress: { progress = $0 }
+        )
+        XCTAssertEqual(frames, Array(0..<plan.frameCount))
+        XCTAssertEqual(progress, 1)
+        XCTAssertFalse(recorder.isFinishing)
+        let asset = AVURLAsset(url: url)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let size = try await track.load(.naturalSize)
+        let duration = try await asset.load(.duration)
+        XCTAssertEqual(size, plan.size)
+        XCTAssertEqual(duration.seconds, 0.5, accuracy: 0.001)
+        let reader = try AVAssetReader(asset: asset)
+        // Count presented frames, excluding compressed preroll and dependency packets.
+        let output = AVAssetReaderTrackOutput(
+            track: track,
+            outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        )
+        reader.add(output)
+        XCTAssertTrue(reader.startReading())
+        var count = 0
+        while let sample = output.copyNextSampleBuffer() {
+            let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+            XCTAssertEqual(time, Double(count) / Double(plan.fps), accuracy: 0.001)
+            XCTAssertNotNil(CMSampleBufferGetImageBuffer(sample))
+            count += 1
+        }
+        XCTAssertEqual(reader.status, .completed)
+        XCTAssertEqual(count, plan.frameCount)
+    }
+
+    func testCancellingAutomaticMovieRemovesPartialVideo() async throws {
+        let view = makeSceneView()
+        let recorder = SceneViewRecorder(outputDirectory: root)
+        let plan = try XCTUnwrap(DanceMoviePlan(
+            size: CGSize(width: 180, height: 320),
+            clipDuration: 1,
+            speed: 1,
+            fps: 20
+        ))
+        let task = Task {
+            try await recorder.renderMovie(
+                scene: XCTUnwrap(view.scene),
+                camera: XCTUnwrap(view.pointOfView),
+                plan: plan,
+                watermark: nil,
+                prepareFrame: { _ in },
+                progress: { _ in withUnsafeCurrentTask { $0?.cancel() } }
+            )
+        }
+        do {
+            _ = try await task.value
+            XCTFail("Cancelled export published a movie")
+        } catch is CancellationError {}
+        XCTAssertFalse(recorder.isFinishing)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
     }
 
     private func recordMovie() async throws -> URL {

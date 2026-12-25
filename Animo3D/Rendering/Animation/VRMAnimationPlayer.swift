@@ -89,6 +89,7 @@ final class VRMAnimationPlayer {
     /// Called after every pose, with the frame's timestamp. The VRM spring bones are driven here.
     var onFrame: ((TimeInterval) -> Void)?
 
+    static let playbackSpeed: Float = 0.88
     var duration: Float { clip.duration }
 
     /// - Parameters:
@@ -322,7 +323,7 @@ final class VRMAnimationPlayer {
             apply(at: 0)
             return
         }
-        let speedFactor: Float = 0.88
+        let speedFactor = Self.playbackSpeed
         let loopGapSeconds: Float = 0.25
         let transitionSeconds: Float = 0.2
         let elapsed = Float(max(0, elapsedSeconds)) * speedFactor

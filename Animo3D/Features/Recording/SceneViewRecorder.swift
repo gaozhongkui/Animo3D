@@ -101,55 +101,9 @@ final class SceneViewRecorder: ObservableObject {
         let w = max(2, even(view.bounds.width)), h = max(2, even(view.bounds.height))
         size = CGSize(width: w, height: h)
 
-        let url = try RecordingStorage.makeCaptureURL(in: outputDirectory)
-        var captureStarted = false
-        defer {
-            if !captureStarted { try? FileManager.default.removeItem(at: url) }
-        }
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-        // An explicit bitrate. Without AVVideoCompressionPropertiesKey the encoder picks its own
-        // default for the dimensions, and for a frame this size that default is low enough to show
-        // as mush on the character's face and banding across the stage floor - the "quality is bad"
-        // half of the report. 0.15 bits per pixel per frame is the usual rule of thumb for h264;
-        // the clamp keeps a small frame from being starved and a huge one from being absurd.
         let fps = DeviceTier.captureFPS
-        let bitrate = min(24_000_000,
-                          max(4_000_000, Int(Double(w * h * fps) * DeviceTier.captureBitsPerPixel)))
-        let settings: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: w, AVVideoHeightKey: h,
-            AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: bitrate,
-                // One keyframe a second: enough for scrubbing without spending the budget on them.
-                AVVideoMaxKeyFrameIntervalKey: fps,
-                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-                AVVideoAllowFrameReorderingKey: true,
-            ] as [String: Any]
-        ]
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-        input.expectsMediaDataInRealTime = true
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: input,
-            sourcePixelBufferAttributes: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32ARGB,
-                kCVPixelBufferWidthKey as String: w,
-                kCVPixelBufferHeightKey as String: h
-            ])
-        guard writer.canAdd(input) else { throw RecordingError.couldNotStart }
-        writer.add(input)
-        guard writer.startWriting() else { throw writer.error ?? RecordingError.couldNotStart }
-        writer.startSession(atSourceTime: .zero)
-        self.writer = writer
-        self.input = input
-        self.adaptor = adaptor
-        outURL = url
-        framesWritten = 0
-        encodingError = nil
-        startTimestamp = 0
-        audioStartOffset = 0
+        try beginWriting(realtime: true, fps: fps)
         self.audioPosition = audioPosition
-        lastPTS = .invalid
-        prepareWatermark()
 
         // An offscreen renderer that draws straight at the capture size.
         //
@@ -189,7 +143,129 @@ final class SceneViewRecorder: ObservableObject {
         l.add(to: .main, forMode: .common)
         link = l
         isRecording = true
+    }
+
+    private func beginWriting(realtime: Bool, fps: Int) throws {
+        let w = Int(size.width)
+        let h = Int(size.height)
+        let url = try RecordingStorage.makeCaptureURL(in: outputDirectory)
+        var captureStarted = false
+        defer {
+            if !captureStarted { try? FileManager.default.removeItem(at: url) }
+        }
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        // An explicit bitrate. Without AVVideoCompressionPropertiesKey the encoder picks its own
+        // default for the dimensions, and for a frame this size that default is low enough to show
+        // as mush on the character's face and banding across the stage floor - the "quality is bad"
+        // half of the report. 0.15 bits per pixel per frame is the usual rule of thumb for h264;
+        // the clamp keeps a small frame from being starved and a huge one from being absurd.
+        let bitrate = min(24_000_000,
+                          max(4_000_000, Int(Double(w * h * fps) * DeviceTier.captureBitsPerPixel)))
+        let settings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: w, AVVideoHeightKey: h,
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: bitrate,
+                // One keyframe a second: enough for scrubbing without spending the budget on them.
+                AVVideoMaxKeyFrameIntervalKey: fps,
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                AVVideoAllowFrameReorderingKey: true,
+            ] as [String: Any]
+        ]
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        input.expectsMediaDataInRealTime = realtime
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: input,
+            sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32ARGB,
+                kCVPixelBufferWidthKey as String: w,
+                kCVPixelBufferHeightKey as String: h
+            ])
+        guard writer.canAdd(input) else { throw RecordingError.couldNotStart }
+        writer.add(input)
+        guard writer.startWriting() else { throw writer.error ?? RecordingError.couldNotStart }
+        writer.startSession(atSourceTime: .zero)
+        self.writer = writer
+        self.input = input
+        self.adaptor = adaptor
+        outURL = url
+        framesWritten = 0
+        encodingError = nil
+        startTimestamp = 0
+        audioStartOffset = 0
+        audioPosition = nil
+        lastPTS = .invalid
+        prepareWatermark()
         captureStarted = true
+    }
+
+    /// Wait for encoder capacity instead of dropping poses when the device renders slowly.
+    @MainActor
+    func renderMovie(
+        scene: SCNScene,
+        camera: SCNNode,
+        plan: DanceMoviePlan,
+        watermark: String?,
+        prepareFrame: (Int) -> Void,
+        progress: (Float) -> Void
+    ) async throws -> URL {
+        guard !isRecording, !isFinishing else { throw RecordingError.busy }
+        guard let device = MTLCreateSystemDefaultDevice(), camera.camera != nil else {
+            throw RecordingError.sceneUnavailable
+        }
+        let renderer = SCNRenderer(device: device, options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = camera
+        size = plan.size
+        self.watermark = watermark
+        try beginWriting(realtime: false, fps: plan.fps)
+        guard let writer, let input, let adaptor, let url = outURL else {
+            throw RecordingError.couldNotStart
+        }
+        isFinishing = true
+        defer {
+            self.writer = nil
+            self.input = nil
+            self.adaptor = nil
+            outURL = nil
+            isFinishing = false
+        }
+        do {
+            let timescale = CMTimeScale(plan.fps)
+            for frame in 0..<plan.frameCount {
+                try Task.checkCancellation()
+                let deadline = CACurrentMediaTime() + 10
+                while !input.isReadyForMoreMediaData {
+                    guard writer.status == .writing, CACurrentMediaTime() < deadline else {
+                        throw writer.error ?? RecordingError.encodingFailed
+                    }
+                    try await Task.sleep(nanoseconds: 5_000_000)
+                }
+                let pts = CMTime(value: Int64(frame), timescale: timescale)
+                try autoreleasepool {
+                    prepareFrame(frame)
+                    let image = renderer.snapshot(atTime: pts.seconds, with: plan.size, antialiasingMode: .none)
+                    guard image.cgImage != nil,
+                          let buffer = pixelBuffer(from: image, size: plan.size, pool: adaptor.pixelBufferPool),
+                          adaptor.append(buffer, withPresentationTime: pts) else {
+                        throw writer.error ?? RecordingError.encodingFailed
+                    }
+                }
+                progress(Float(frame + 1) / Float(plan.frameCount))
+                await Task.yield()
+            }
+            try Task.checkCancellation()
+            writer.endSession(atSourceTime: CMTime(value: Int64(plan.frameCount), timescale: timescale))
+            input.markAsFinished()
+            await writer.finishWriting()
+            try Task.checkCancellation()
+            guard writer.status == .completed else { throw writer.error ?? RecordingError.encodingFailed }
+            return RecordingStorage.markCompleted(url)
+        } catch {
+            if writer.status == .writing { writer.cancelWriting() }
+            try? FileManager.default.removeItem(at: url)
+            throw error
+        }
     }
 
     deinit {
@@ -385,9 +461,11 @@ final class SceneViewRecorder: ObservableObject {
             bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue) else { return nil }
-        if let cg = image.cgImage {
-            ctx.draw(cg, in: CGRect(origin: .zero, size: size))
-        }
+        guard let cg = image.cgImage else { return nil }
+        // A pooled buffer can still hold an earlier pose under transparent pixels.
+        ctx.setBlendMode(.copy)
+        ctx.draw(cg, in: CGRect(origin: .zero, size: size))
+        ctx.setBlendMode(.normal)
         if let mark = watermarkImage {
             let w = CGFloat(mark.width), h = CGFloat(mark.height)
             let pad: CGFloat = 10

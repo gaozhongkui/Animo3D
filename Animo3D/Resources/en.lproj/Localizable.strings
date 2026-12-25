@@ -299,3 +299,9 @@
 /* Optional usage analytics */
 "Share Usage Analytics" = "Share Usage Analytics";
 "Off by default. If enabled, Google Analytics for Firebase receives usage events, app identifiers and technical information to help improve Livo 3D. Your media and file names are not sent. You can turn this off anytime without affecting free or Pro features." = "Off by default. If enabled, Google Analytics for Firebase receives usage events, app identifiers and technical information to help improve Livo 3D. Your media and file names are not sent. You can turn this off anytime without affecting free or Pro features.";
+
+/* Dance movie export */
+"Generate Video" = "Generate Video";
+"Generate Again" = "Generate Again";
+"Aspect Ratio" = "Aspect Ratio";
+"Original" = "Original";

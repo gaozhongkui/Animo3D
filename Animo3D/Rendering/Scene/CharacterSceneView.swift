@@ -260,8 +260,15 @@ final class CharacterSceneController: ObservableObject, BoneRig {
         springSolver.seedSecondaryPhysics(nodes)
     }
 
-    func updatePhysics() {
-        springSolver.updatePhysics(isLoaded: isLoaded, isSceneActive: isSceneActive, vrmNode: vrmNode, facialSoul: facialSoul, userScale: userScale)
+    func updatePhysics(at time: TimeInterval = CACurrentMediaTime()) {
+        springSolver.updatePhysics(
+            isLoaded: isLoaded,
+            isSceneActive: isSceneActive,
+            vrmNode: vrmNode,
+            facialSoul: facialSoul,
+            userScale: userScale,
+            at: time
+        )
     }
 
     struct StageSpec: Equatable {

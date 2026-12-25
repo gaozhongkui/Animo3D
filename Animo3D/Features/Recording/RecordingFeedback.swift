@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// All recording entry points share the same recovery actions and saved-video presentation.
-private struct RecordingFeedback: ViewModifier {
+private struct RecordingIssues: ViewModifier {
     @ObservedObject var output: RecordingOutput
 
     func body(content: Content) -> some View {
@@ -27,17 +27,29 @@ private struct RecordingFeedback: ViewModifier {
             } message: { issue in
                 Text(verbatim: issue.message)
             }
-            .fullScreenCover(item: $output.finished) { work in
-                WorkDetailView(url: work.url, justSaved: true) { output.finished = nil }
-            }
             .onChange(of: output.finished?.id) { id in
                 if id != nil { HapticManager.success() }
             }
     }
 }
 
+private struct RecordingPreview: ViewModifier {
+    @ObservedObject var output: RecordingOutput
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(item: $output.finished) { work in
+            WorkDetailView(url: work.url, justSaved: true) { output.finished = nil }
+        }
+    }
+}
+
 extension View {
+    func recordingIssues(output: RecordingOutput) -> some View {
+        modifier(RecordingIssues(output: output))
+    }
+
     func recordingFeedback(output: RecordingOutput) -> some View {
-        modifier(RecordingFeedback(output: output))
+        recordingIssues(output: output)
+            .modifier(RecordingPreview(output: output))
     }
 }

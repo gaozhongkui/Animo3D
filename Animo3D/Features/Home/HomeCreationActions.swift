@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeCreationActions<Preview: View>: View {
     let performanceTitle: String?
     let openVideo: () -> Void
+    let generateVideo: () -> Void
     let startPerformance: () -> Void
     let openStudio: () -> Void
     @ViewBuilder let preview: () -> Preview
@@ -18,6 +19,18 @@ struct HomeCreationActions<Preview: View>: View {
 
             VStack(spacing: 0) {
                 if let performanceTitle {
+                    Button(action: generateVideo) {
+                        actionRow(
+                            icon: "film.stack.fill",
+                            tint: .purple,
+                            title: "Generate Video",
+                            detail: Text(verbatim: "9:16 · \(performanceTitle)")
+                        )
+                    }
+                    .accessibilityIdentifier("home.generateVideo")
+
+                    Divider().padding(.leading, 68)
+
                     Button(action: startPerformance) {
                         actionRow(
                             icon: "play.fill",

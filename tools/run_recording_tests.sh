@@ -26,6 +26,7 @@ target.add_dependency(host)
   Animo3D/Features/Works/Recorder.swift
   Animo3D/Features/Recording/RecordingOutput.swift
   Animo3D/Features/Recording/RecordingFeedback.swift
+  Animo3D/Features/Recording/DanceMoviePlan.swift
   Animo3D/Features/Recording/SceneViewRecorder.swift
   Animo3D/Features/Recording/VideoAudioMixer.swift
   Animo3D/Shared/Utilities/DeviceTier.swift

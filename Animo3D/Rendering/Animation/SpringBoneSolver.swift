@@ -107,9 +107,15 @@ final class SpringBoneSolver {
     }
 
     /// Step the secondary bone chains. Runs on SceneKit's render thread.
-    func updatePhysics(isLoaded: Bool, isSceneActive: Bool, vrmNode: SCNNode?, facialSoul: FacialSoul?, userScale: Float) {
+    func updatePhysics(
+        isLoaded: Bool,
+        isSceneActive: Bool,
+        vrmNode: SCNNode?,
+        facialSoul: FacialSoul?,
+        userScale: Float,
+        at t: TimeInterval
+    ) {
         guard isLoaded, isSceneActive else { return }
-        let t = CACurrentMediaTime()
 
         // 1. For VRM models, let the library update bone physics/springs first.
         if let vrm = vrmNode {

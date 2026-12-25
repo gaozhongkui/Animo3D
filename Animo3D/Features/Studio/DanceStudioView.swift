@@ -28,12 +28,15 @@ struct DanceStudioView: View {
     @State private var showPaywall = false
     @State private var pendingProAction: ProAction?
     @State private var didSetupInitial = false
+    @State private var movie: DanceMovieRequest?
+    @State private var movieFormat: DanceMovieFormat = .portrait
 
     private enum ProAction {
         case character(String)
         case dance(String)
         case initialSelection
         case perform
+        case generate
         case record
     }
 
@@ -118,8 +121,11 @@ struct DanceStudioView: View {
 
                     Divider().padding(.horizontal)
 
+                    if step == .dance || step == .music {
+                        movieControls
+                    }
                     bottomBar
-                        .padding(.top, 12)
+                        .padding(.top, step == .character ? 12 : 4)
                 }
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
@@ -146,6 +152,9 @@ struct DanceStudioView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)   // It ships its own unified back/close button
         .sheet(isPresented: $showShare) { if let url = shareURL { ShareSheet(items: [url]) } }
+        .fullScreenCover(item: $movie, onDismiss: resumeAfterMovie) { request in
+            DanceMovieView(request: request)
+        }
         .fullScreenCover(isPresented: $showStagePicker) {
             StagePickerView(selection: $stageID,
                             onPick: { id in applyStage(id); showStagePicker = false },
@@ -198,7 +207,7 @@ struct DanceStudioView: View {
                     music.stop()
                     stage.pause()
                 }
-            } else if step == .perform, !recorder.isRecording {
+            } else if step == .perform, movie == nil, !recorder.isRecording {
                 stage.resume()
                 if let selectedMusic { music.play(selectedMusic) }
                 applyStage(stageID)
@@ -206,7 +215,7 @@ struct DanceStudioView: View {
         }
         .onChange(of: scenePhase) { phase in
             if phase != .active && recorder.isRecording { stopRecording() }
-            if phase == .active,
+            if phase == .active, movie == nil,
                !pro.characterLocked(character, in: contentAccess),
                !pro.danceLocked(dance, in: contentAccess) {
                 stage.resume()
@@ -215,6 +224,7 @@ struct DanceStudioView: View {
             }
         }
         .onDisappear {
+            if movie != nil && step == .perform { return }
             pendingAudioURL = nil
             musicImportTask?.cancel()
             musicImportTask = nil
@@ -226,7 +236,7 @@ struct DanceStudioView: View {
             music.stop(); vfx.remove(); stage.unload()
             // Leaving before performing is the drop-off. Step counts alone cannot separate "went
             // back a step" from "gave up here"; this can.
-            if step != .perform { Track.log(.studioAbandoned, ["step": String(describing: step)]) }
+            if step != .perform && movie == nil { Track.log(.studioAbandoned, ["step": String(describing: step)]) }
         }
         .trackScreen("Studio_\(String(describing: step))")
     }
@@ -677,6 +687,11 @@ struct DanceStudioView: View {
                 HStack {
                     circleButton("chevron.left") { back() }
                         .opacity(recorder.isRecording ? 0 : 1) // 录制时纯净淡出
+                    if !arMode && !recorder.isRecording {
+                        circleButton("film.stack") { generateVideo() }
+                            .accessibilityLabel(Text("Generate Video"))
+                            .disabled(recorder.isFinishing || recordingOutput.isProcessing)
+                    }
                     if quickPerformance != nil && !arMode && !recorder.isRecording {
                         circleButton("music.note") {
                             HapticManager.selection()
@@ -937,6 +952,50 @@ struct DanceStudioView: View {
     }
 
     // MARK: Bottom primary button
+    private var movieControls: some View {
+        HStack(spacing: 16) {
+            Button(action: generateVideo) {
+                Label("Generate Video", systemImage: "film.stack.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityIdentifier("studio.generateVideo")
+            DanceMovieFormatMenu(selection: $movieFormat)
+        }
+        .disabled(!nextEnabled || localMusic.isImporting)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    private func generateVideo() {
+        guard !loading, !arMode, !recorder.isRecording, movie == nil,
+              requireCurrentAccess(for: .generate) else { return }
+        let categories = remoteAssets.dance(dance)?.categories ?? []
+        let track = step == .dance ? MusicTrack.soundtrack(for: categories) : selectedMusic
+        music.stop()
+        if step == .perform {
+            vfx.remove()
+            stage.pause()
+        }
+        HapticManager.medium()
+        movie = DanceMovieRequest(
+            character: character,
+            dance: dance,
+            music: track,
+            stageID: effectiveStageID,
+            format: movieFormat
+        )
+    }
+
+    private func resumeAfterMovie() {
+        guard step == .perform, scenePhase == .active,
+              requireCurrentAccess(for: .perform) else { return }
+        stage.resume()
+        installVFX()
+        if let selectedMusic { music.play(selectedMusic) }
+    }
+
     private var bottomBar: some View {
         Button(action: next) {
             HStack(spacing: 8) {
@@ -1039,6 +1098,7 @@ struct DanceStudioView: View {
         case .dance(let id): chooseDance(id)
         case .initialSelection: applyInitialSelection()
         case .perform: startPerform()
+        case .generate: generateVideo()
         case .record:
             stage.resume()
             if let selectedMusic { music.play(selectedMusic) }

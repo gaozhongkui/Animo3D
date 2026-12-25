@@ -30,6 +30,7 @@ struct HomeView: View {
     @ObservedObject private var remoteAssets = RemoteAssets.shared
     @ObservedObject private var pro = ProStore.shared
     @State private var launch: StudioLaunch?
+    @State private var movie: DanceMovieRequest?
     @State private var pendingLaunch: StudioLaunch?
     @State private var showPaywall = false
 
@@ -40,7 +41,7 @@ struct HomeView: View {
     @State private var is3DViewRendered = false
 
     private var showsLivePreviews: Bool {
-        is3DViewRendered && !reduceMotion && launch == nil && !showVideo && !showPaywall
+        is3DViewRendered && !reduceMotion && launch == nil && movie == nil && !showVideo && !showPaywall
     }
 
     /// One gutter for the whole page, matching the inset of the large navigation title.
@@ -186,6 +187,9 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showPaywall, onDismiss: resumePendingLaunch) {
                 PaywallView(onClose: { showPaywall = false }, source: "home_content")
             }
+            .fullScreenCover(item: $movie) { request in
+                DanceMovieView(request: request)
+            }
             .fullScreenCover(item: $launch) { request in
                 studioCover(
                     DanceStudioView(
@@ -269,6 +273,17 @@ struct HomeView: View {
                 HapticManager.medium()
                 showVideo = true
                 Track.log(.videoDriveStarted)
+            },
+            generateVideo: {
+                guard let performance else { return }
+                HapticManager.medium()
+                movie = DanceMovieRequest(
+                    character: performance.characterID,
+                    dance: performance.danceID,
+                    music: MusicTrack.performancePreset,
+                    stageID: CharacterSceneController.Stage.plaza.id,
+                    format: .portrait
+                )
             },
             startPerformance: {
                 guard let performance else { return }

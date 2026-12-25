@@ -21,6 +21,17 @@ struct MusicTrack: Identifiable, Hashable {
         return bundledTracks.first { $0.id == "music_sample_beat.m4a" } ?? bundledTracks.first
     }()
 
+    static func soundtrack(for categories: [String]) -> MusicTrack? {
+        let file: String
+        switch categories.first {
+        case "latin", "party": file = "music_anime_dance.m4a"
+        case "capoeira": file = "music_delta_works.m4a"
+        case "moves": file = "music_sample_chill.m4a"
+        default: return performancePreset
+        }
+        return presets.first { $0.id == file } ?? performancePreset
+    }
+
     /// The bundled tracks. Music is not in the index and never downloads: four fixed files, and the
     /// bundled copy won the catalog lookup anyway - listing them remotely only added upload nobody
     /// would ever pull.

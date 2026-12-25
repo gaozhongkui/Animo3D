@@ -232,6 +232,15 @@ final class DancePerformer: ObservableObject {
         vrmaPlayer?.rebase()
     }
 
+    /// A dedicated export performer has no display link competing with frame sampling.
+    func takeForExport() -> VRMAnimationPlayer? {
+        guard let player = vrmaPlayer else { return nil }
+        player.stop()
+        controller.resetToRestPose()
+        player.rebase()
+        return player
+    }
+
     /// Drive the skeleton from live pose landmarks (camera or video source).
     ///
     /// The one thing `.vrma` playback does not replace: there is no clip here, only MediaPipe
