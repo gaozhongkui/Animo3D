@@ -22,48 +22,64 @@ struct HomeHeader: View {
 struct HomeDanceRow: View {
     let dance: DanceItem
     let style: Int
-    let categories: [DanceCategory]
+    let category: String?
     let locked: Bool
+    let allowsPreview: Bool
+
+    @State private var visible = false
 
     private var subtitle: String {
-        let category = categories.first { $0.id == dance.categories?.first }
-        let duration = dance.duration.map { seconds in
-            Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .narrow))
+        let duration = dance.duration.flatMap { seconds -> String? in
+            guard seconds.isFinite, seconds > 0 else { return nil }
+            return Duration.seconds(max(1, seconds.rounded()))
+                .formatted(.units(allowed: [.seconds], width: .narrow))
         }
-        return [category.map { L($0.name) }, duration]
+        return [category.map { L($0) }, duration]
             .compactMap { $0 }
             .joined(separator: " · ")
     }
 
     var body: some View {
-        HStack(spacing: 13) {
-            DanceCardView(
-                character: BuiltInAssets.characterId,
-                dance: dance.id,
-                style: style,
-                featured: true
-            )
-                .frame(width: 56, height: 56)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 12) {
+            cover
+                .frame(width: 88, height: 88)
+            VStack(alignment: .leading, spacing: 5) {
                 Text(verbatim: dance.name)
-                    .font(.callout.weight(.semibold))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(LivoTheme.ink)
                 if !subtitle.isEmpty {
                     Text(verbatim: subtitle)
-                        .font(.footnote)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                if locked { ProLockBadge() }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            if locked { ProLockBadge() }
             Image(systemName: "chevron.right")
-                .font(.caption.bold())
-                .foregroundStyle(.secondary)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var cover: some View {
+        let card = DanceCardView(
+            character: BuiltInAssets.characterId,
+            dance: dance.id,
+            style: style,
+            animated: allowsPreview && visible,
+            featured: true
+        )
+        .accessibilityHidden(true)
+
+        if #available(iOS 18, *) {
+            card.onScrollVisibilityChange(threshold: 0.7) { visible = $0 }
+        } else {
+            card
+        }
     }
 }

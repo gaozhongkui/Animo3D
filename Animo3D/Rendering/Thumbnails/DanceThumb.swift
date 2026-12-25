@@ -18,8 +18,7 @@ struct DanceCardView: View {
     let character: String
     let dance: String
     var style: Int = 0
-    /// Whether the card moves while it is on screen. The dance step turns this on; the home screen
-    /// leaves it off, where a wall of moving cards would compete with the thing it is selling.
+    /// The studio loops continuously. A visible home cover previews just one cycle.
     var animated: Bool = false
     var featured = false
 
@@ -41,7 +40,7 @@ struct DanceCardView: View {
     var body: some View {
         ZStack {
             if featured {
-                CardBackdrop(style: style)
+                CardBackdrop()
             } else {
                 LivoTheme.silver
             }
@@ -71,13 +70,13 @@ struct DanceCardView: View {
                     let size = geometry.size
                     Image(systemName: "figure.dance")
                         .font(.system(size: min(size.width, size.height) * 0.40))
-                        .foregroundStyle(featured ? LivoTheme.navy : Color.secondary)
+                        .foregroundStyle(Color.secondary)
                         .position(x: size.width / 2, y: size.height * 0.4)
                 }
                 .accessibilityHidden(true)
             } else {
                 ProgressView()
-                    .tint(featured ? Color.white : Color.secondary)
+                    .tint(Color.secondary)
                     .scaleEffect(1.1)
             }
         }
@@ -123,7 +122,14 @@ struct DanceCardView: View {
                     character: character, dance: dance, style: style, index: i) else { continue }
                 built.append(f)
                 guard !Task.isCancelled else { return }
+                if !featured { frames = built }
+            }
+
+            if featured && built.count >= 3 {
                 frames = built
+                try? await Task.sleep(for: .seconds(Double(ThumbRenderer.loopWindow)))
+                guard !Task.isCancelled else { return }
+                frames = []
             }
         }
     }

@@ -163,27 +163,54 @@ struct HomeView: View {
         }
     }
 
+    // Keep the catalog indices for thumbnail caching and include the bundled dance when available.
+    private var trendingDances: [(offset: Int, element: DanceItem)] {
+        let catalog = remoteAssets.dances.enumerated()
+        var picks = Array(catalog.prefix(6))
+        if let bundled = catalog.first(where: { BuiltInAssets.isBuiltIn(dance: $0.element.id) }),
+           bundled.offset >= picks.count {
+            picks[picks.count - 1] = bundled
+        }
+
+        // Show a mix of genres before repeating the same style.
+        var genres = Set<String>()
+        var firstPicks: [(offset: Int, element: DanceItem)] = []
+        var others: [(offset: Int, element: DanceItem)] = []
+        for entry in picks {
+            if genres.insert(entry.element.categories?.first ?? "").inserted {
+                firstPicks.append(entry)
+            } else {
+                others.append(entry)
+            }
+        }
+        return firstPicks + others
+    }
+
     private var dancesSection: some View {
-        let trending = Array(remoteAssets.dances.prefix(8).enumerated())
-        return LazyVStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 6) {
             sectionHeader("Trending Dances") {
-                launch = StudioLaunch()
+                launch = StudioLaunch(character: contentAccess.freeCharacterIDs.first)
             }
             if remoteAssets.dances.isEmpty {
                 ProgressView().frame(maxWidth: .infinity)
             }
-            ForEach(trending, id: \.element.id) { index, dance in
-                Button {
-                    openStudio(StudioLaunch(dance: dance.id))
-                } label: {
-                    HomeDanceRow(
-                        dance: dance,
-                        style: index,
-                        categories: remoteAssets.danceCategories,
-                        locked: pro.danceLocked(dance.id, in: contentAccess)
-                    )
+            LazyVStack(spacing: 0) {
+                ForEach(trendingDances, id: \.element.id) { index, dance in
+                    let category = remoteAssets.danceCategories.first { $0.id == dance.categories?.first }
+                    Button {
+                        openStudio(StudioLaunch(dance: dance.id))
+                    } label: {
+                        HomeDanceRow(
+                            dance: dance,
+                            style: index,
+                            category: category?.name,
+                            locked: pro.danceLocked(dance.id, in: contentAccess),
+                            allowsPreview: showsLivePreviews
+                        )
+                    }
+                    .buttonStyle(CardButtonStyle())
+                    .accessibilityIdentifier("home.dance.\(dance.id)")
                 }
-                .buttonStyle(CardButtonStyle())
             }
         }
     }

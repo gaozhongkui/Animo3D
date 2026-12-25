@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// Dance covers use the same sun and horizon as the featured performance.
+/// Home thumbnails sit directly on the page, with a soft shadow under the dancer.
 struct CardBackdrop: View {
-    let style: Int
-
     private static let lights = [
         Color(rgb: 0x7CD6FF),
         Color(rgb: 0x99AEFF),
@@ -22,27 +20,14 @@ struct CardBackdrop: View {
     }
 
     var body: some View {
-        let light = Self.accent(for: style)
         GeometryReader { geometry in
             let size = geometry.size
-            let diameter = min(size.width * 0.86, size.height * 0.72)
-            LivoTheme.stage
-            Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [light, light.opacity(0.28)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .frame(width: diameter, height: diameter)
-                .position(x: size.width / 2, y: size.height * 0.4)
             Ellipse()
-                .stroke(light.opacity(0.48), lineWidth: 1)
-                .frame(width: size.width * 0.88, height: diameter * 0.18)
-                .position(x: size.width / 2, y: size.height * 0.74)
+                .fill(.black.opacity(0.17))
+                .frame(width: size.width * 0.54, height: size.height * 0.05)
+                .blur(radius: size.height * 0.036)
+                .position(x: size.width / 2, y: size.height * 0.9)
         }
-        .clipped()
         .accessibilityHidden(true)
     }
 }
