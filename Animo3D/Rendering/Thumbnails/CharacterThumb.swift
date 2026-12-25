@@ -7,6 +7,7 @@ struct CharacterPortrait: View {
     let locked: Bool
     var selected = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var portraitImage: UIImage?
     @State private var image: UIImage?
     @State private var unavailable = false
@@ -28,7 +29,10 @@ struct CharacterPortrait: View {
             backdrop
                 .aspectRatio(compact ? 1 : 1.04, contentMode: .fit)
                 .frame(maxWidth: compact ? 54 : .infinity)
-                .overlay { portrait }
+                .overlay {
+                    portrait
+                        .scaleEffect(selected && !reduceMotion ? 1.035 : 1, anchor: .center)
+                }
                 .clipShape(RoundedRectangle(cornerRadius: compact ? 27 : 17, style: .continuous))
                 .overlay {
                     if selected {
@@ -42,6 +46,7 @@ struct CharacterPortrait: View {
                             .font(.title2)
                             .foregroundStyle(.white, LivoTheme.cobalt)
                             .padding(9)
+                            .transition(.scale.combined(with: .opacity))
                             .accessibilityHidden(true)
                     }
                 }
@@ -66,6 +71,7 @@ struct CharacterPortrait: View {
                 .multilineTextAlignment(compact ? .center : .leading)
         }
         .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
+        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.78), value: selected)
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .task(id: character.id) {

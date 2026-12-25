@@ -22,6 +22,8 @@ struct LiveDanceView: UIViewRepresentable {
     /// The accent of the backdrop behind this view; the dancer is rimmed in it so the two read as
     /// one light. Nil leaves the rig's white rim alone.
     var accent: Color? = nil
+    var showsSkeleton = false
+    var onReady: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -66,8 +68,16 @@ struct LiveDanceView: UIViewRepresentable {
             // Before the first frame is shown: the install-time camera frames a standing character,
             // and a take that jumps or travels would carry the dancer out of a card this small. The
             // camera rides the dance from here rather than standing back far enough to contain it.
-            c.performer.followCameraOnTake(aspect: ar)
             if let cam = c.performer.controller.cameraNode { v.pointOfView = cam }
+            if showsSkeleton {
+                let overlay = MotionGuideOverlay(view: v, controller: c.performer.controller)
+                c.performer.followCameraOnTake(aspect: ar) {
+                    overlay.update()
+                }
+            } else {
+                c.performer.followCameraOnTake(aspect: ar)
+            }
+            onReady?()
         }
         return v
     }
@@ -76,5 +86,38 @@ struct LiveDanceView: UIViewRepresentable {
 
     static func dismantleUIView(_ uiView: SCNView, coordinator: Coordinator) {
         MainActor.assumeIsolated { coordinator.cancel() }
+    }
+}
+
+/// Keep the local poster visible until both model and motion are ready, including on a failed load.
+struct DancePreview: View {
+    let character: String
+    let dance: String
+    let accent: Color
+    var aspect: Float = 0.75
+    var showsSkeleton = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var ready = false
+
+    var body: some View {
+        ZStack {
+            if !ready {
+                DancePoster(id: dance)
+            }
+            if phase == .active && !reduceMotion && DeviceTier.allowsLiveDanceCards {
+                LiveDanceView(
+                    character: character,
+                    dance: dance,
+                    aspect: aspect,
+                    accent: accent,
+                    showsSkeleton: showsSkeleton,
+                    onReady: { ready = true }
+                )
+                .opacity(ready ? 1 : 0)
+                .onDisappear { ready = false }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

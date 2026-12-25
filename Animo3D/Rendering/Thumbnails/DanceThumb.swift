@@ -2,14 +2,8 @@
 //  DanceThumb.swift
 //  Animo3D
 //
-//  One card per dance, showing the chosen character striking that dance's signature pose. Rendered
-//  on device by ThumbRenderer: memory -> disk -> one global serial offscreen render, against a
-//  single reused model.
-//
-//  The heavy lifting this replaced: every card used to build its own controller in `Task.detached`
-//  and parse the model again, so fast scrolling had a dozen 4-60MB parses in flight and `.task`
-//  cancellation never reached them. What makes it affordable now is that the models are texture
-//  compressed (largest 7.6MB) and the dance step already prewarms the one the stage will need.
+//  Home uses the packaged dancer for each take. Studio replaces that poster with the
+//  selected character as its model and dance clip become available.
 //
 
 import SwiftUI
@@ -21,8 +15,11 @@ struct DanceCardView: View {
     /// The studio loops continuously. A visible home cover previews just one cycle.
     var animated: Bool = false
     var featured = false
+    var preferPoster = true
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
+    @State private var gesture: UIImage?
     @State private var frames: [UIImage] = []
     @State private var onScreen = false
     @State private var previewUnavailable = false
@@ -45,7 +42,11 @@ struct DanceCardView: View {
                 LivoTheme.silver
             }
 
-            if loops {
+            if let gesture {
+                Image(uiImage: gesture)
+                    .resizable()
+                    .scaledToFit()
+            } else if loops {
                 TimelineView(.periodic(from: .now, by: Self.interval)) { context in
                     let step = Int(context.date.timeIntervalSinceReferenceDate / Self.interval)
                     // Both the offset and the modulus count the whole loop, not the frames that have
@@ -84,53 +85,108 @@ struct DanceCardView: View {
         .animation(.none, value: loops) // Disable container interpolation which bleeds transparency.
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
-        .task(id: character + "|" + dance + "|\(style)|\(animated)") {
-            previewUnavailable = false
-            frames = []
-            if let m = ThumbRenderer.shared.memoryCached(character: character, dance: dance, style: style) {
-                image = m
-            } else {
-                image = nil
-                let cover = await ThumbRenderer.shared.danceCard(
-                    character: character,
-                    dance: dance,
-                    style: style
-                )
-                guard !Task.isCancelled else { return }
-                // A missing clip or model also prevents rendering every frame in the loop.
-                guard let cover else {
-                    previewUnavailable = true
-                    return
-                }
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    image = cover
-                }
-            }
+        .task(id: "\(character)|\(dance)|\(style)|\(animated)|\(reduceMotion)|\(preferPoster)") {
+            await loadPreview()
+        }
+    }
 
-            guard animated, DeviceTier.allowsLiveDanceCards else { return }
+    private func loadPreview() async {
+        previewUnavailable = false
+        frames = []
+        gesture = nil
+        let renderer = ThumbRenderer.shared
+        let poster = await renderer.danceCover(dance)
+        guard !Task.isCancelled else { return }
+        image = poster
 
-            // Step 2: Yield so all visible cards in the viewport get their static covers rendered FIRST
-            // before any cell starts queuing 10 consecutive loop frame renders.
-            try? await Task.sleep(nanoseconds: 120_000_000)
+        let canAnimate = animated && !reduceMotion && DeviceTier.allowsLiveDanceCards
+        if preferPoster, poster != nil {
+            if featured && canAnimate { await playGesture() }
+            return
+        }
+
+        // For catalog additions without packaged art, keep the on-device rendering path.
+        let rendered = await renderer.danceCard(character: character, dance: dance, style: style)
+        guard !Task.isCancelled else { return }
+        guard let rendered else {
+            previewUnavailable = poster == nil
+            return
+        }
+        image = rendered
+        guard canAnimate else { return }
+        await loadLoop()
+    }
+
+    private func playGesture() async {
+        // Skip short scrolls and always start on the first frame, regardless of wall clock time.
+        try? await Task.sleep(for: .milliseconds(240))
+        for index in 0..<ThumbRenderer.loopFrames {
             guard !Task.isCancelled else { return }
+            let frame = await ThumbRenderer.shared.gestureFrame(dance, index: index)
+            guard !Task.isCancelled else { return }
+            guard let frame else { break }
+            gesture = frame
+            try? await Task.sleep(for: .seconds(Self.interval))
+        }
+        if !Task.isCancelled { gesture = nil }
+    }
 
-            // Step 3: Stream loop frames incrementally
-            var built: [UIImage] = []
-            for i in 0..<ThumbRenderer.loopFrames {
-                guard !Task.isCancelled else { return }
-                guard let f = await ThumbRenderer.shared.danceLoopFrame(
-                    character: character, dance: dance, style: style, index: i) else { continue }
-                built.append(f)
-                guard !Task.isCancelled else { return }
-                if !featured { frames = built }
-            }
+    private func loadLoop() async {
+        // Let visible cards queue their static covers before any card queues ten more renders.
+        try? await Task.sleep(for: .milliseconds(120))
+        var built: [UIImage] = []
+        for index in 0..<ThumbRenderer.loopFrames {
+            guard !Task.isCancelled else { return }
+            let frame = await ThumbRenderer.shared.danceLoopFrame(
+                character: character,
+                dance: dance,
+                style: style,
+                index: index
+            )
+            guard !Task.isCancelled else { return }
+            guard let frame else { continue }
+            built.append(frame)
+            if !featured { frames = built }
+        }
+        if featured && built.count >= 3 {
+            frames = built
+            try? await Task.sleep(for: .seconds(Double(ThumbRenderer.loopWindow)))
+            if !Task.isCancelled { frames = [] }
+        }
+    }
+}
 
-            if featured && built.count >= 3 {
-                frames = built
-                try? await Task.sleep(for: .seconds(Double(ThumbRenderer.loopWindow)))
-                guard !Task.isCancelled else { return }
-                frames = []
+struct DancePoster: View {
+    let id: String
+    @State private var image: UIImage?
+    @State private var unavailable = false
+
+    init(id: String) {
+        self.id = id
+        _image = State(initialValue: ThumbRenderer.shared.cachedDanceCover(id))
+    }
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            } else if unavailable {
+                Image(systemName: "figure.dance")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+            } else {
+                Color.clear
             }
+        }
+        .accessibilityHidden(true)
+        .task(id: id) {
+            unavailable = false
+            let cover = await ThumbRenderer.shared.danceCover(id)
+            guard !Task.isCancelled else { return }
+            image = cover
+            unavailable = cover == nil
         }
     }
 }

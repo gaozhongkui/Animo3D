@@ -203,15 +203,7 @@ struct VideoDriveView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 } else {
                     VStack(spacing: 10) {
-                        Image("ProDanceFreestyle")
-                            .resizable()
-                            .scaledToFit()
-                            .background {
-                                Circle()
-                                    .fill(LivoTheme.accent.opacity(0.07))
-                                    .padding(16)
-                            }
-                            .accessibilityHidden(true)
+                        MotionGuide()
                         Label("Select a video as motion source", systemImage: "video.badge.plus")
                             .font(.headline)
                             .foregroundStyle(LivoTheme.ink)

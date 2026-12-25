@@ -66,13 +66,39 @@ struct PortraitRenderer {
         let right = simd_normalize(simd_cross(up, forward))
         root.simdOrientation = simd_quatf(simd_float3x3(right, up, forward)).inverse
 
-        // Ease the arms out of the T-pose for the portrait only.
+        // Offset the shoulders and turn back towards the lens instead of using the bind pose.
+        let poses: [String: (yaw: Float, tilt: Float, bentArm: String)] = [
+            "Erika_Archer": (-0.39, -0.04, "Right"),
+            "Mutant": (0.35, 0.03, ""),
+            "Peasant_Girl": (0.28, 0.09, "Left"),
+            "Remy": (-0.36, 0.08, "Left"),
+            "The_Boss": (0.18, -0.07, ""),
+            "VRM_3": (-0.1, -0.12, ""),
+            "VRM_4": (0.08, 0.06, ""),
+            "VRM_6": (0.19, -0.04, "Right"),
+            "VRM_7": (-0.21, 0.05, ""),
+            "Vanguard_By_T._Choonyung": (-0.23, -0.02, "Right"),
+            "X_Bot": (0.38, -0.08, "Left"),
+            "Y_Bot": (-0.32, 0.06, "Right")
+        ]
+        let variant = Int(name.suffix(1)) ?? 0
+        let yaw: Float = variant.isMultiple(of: 2) ? -0.29 : 0.29
+        let pose = poses[name] ?? (yaw: yaw, tilt: yaw * 0.28, bentArm: yaw > 0 ? "Left" : "Right")
+        root.simdOrientation = simd_quatf(angle: pose.yaw, axis: SIMD3(0, 1, 0)) * root.simdOrientation
+        let turn = simd_quatf(angle: -pose.yaw * 0.78, axis: SIMD3<Float>(0, 1, 0))
+        let tilt = simd_quatf(angle: pose.tilt, axis: SIMD3<Float>(0, 0, 1))
+        head.simdWorldOrientation = tilt * turn * head.simdWorldOrientation
+
         for side in ["Left", "Right"] {
             let arm = try bone(side + "Arm")
             let elbow = try bone(side + "ForeArm")
-            let direction = simd_normalize(elbow.simdWorldPosition - arm.simdWorldPosition)
-            let target = simd_normalize(SIMD3<Float>(side == "Left" ? 0.26 : -0.26, -1, 0))
-            arm.simdWorldOrientation = simd_quatf(from: direction, to: target) * arm.simdWorldOrientation
+            let hand = try bone(side + "Hand")
+            let sign: Float = side == "Left" ? 1 : -1
+            let bent = side == pose.bentArm
+            aim(arm, child: elbow, towards: SIMD3(sign * (bent ? 0.56 : 0.21), -1, bent ? -0.20 : 0))
+            if bent {
+                aim(elbow, child: hand, towards: SIMD3(-sign * 0.58, -0.56, 0.54))
+            }
         }
 
         let height = head.simdWorldPosition.y - foot.simdWorldPosition.y
@@ -91,9 +117,15 @@ struct PortraitRenderer {
         camera.camera?.zNear = Double(height) * 0.01
         camera.camera?.zFar = Double(height) * 10
         camera.camera?.fieldOfView = name == "The_Boss" ? 30 : 25
-        camera.simdPosition = center + SIMD3<Float>(0.14, 0.06, 1.24) * height
+        camera.simdPosition = center + SIMD3<Float>(0, 0.06, 1.24) * height
         camera.simdLook(at: center)
         return camera
+    }
+
+    private func aim(_ joint: SCNNode, child: SCNNode, towards target: SIMD3<Float>) {
+        let direction = simd_normalize(child.simdWorldPosition - joint.simdWorldPosition)
+        let rotation = simd_quatf(from: direction, to: simd_normalize(target))
+        joint.simdWorldOrientation = rotation * joint.simdWorldOrientation
     }
 
     private func addLights(to scene: SCNScene) {

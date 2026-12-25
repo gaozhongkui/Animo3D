@@ -2,23 +2,9 @@
 //  ThumbRenderer.swift
 //  Animo3D
 //
-//  Card art. Characters use art pre-rendered offline (memory -> bundle -> catalog -> disk); dances
-//  are rendered on device (memory -> disk -> offscreen render).
-//
-//  Two things keep the dance path from repeating its own history:
-//
-//    1. **One model load serves all 44 cards.** They render on a single global serial queue against
-//        one reused controller, so the selected character's model is parsed once. Every card used to
-//        spin up its own controller inside `Task.detached` and parse the model again (4-60MB a
-//        time); `.task` cancellation never reached those, so the work kept running after a card had
-//        scrolled away, and fast scrolling had a dozen parses in flight.
-//    2. **The model is small enough for this to be affordable.** Cards show the character the user
-//        picked, which means art is per (character, dance). That was untenable when a model was
-//        58MB; after tools/compress_textures.swift the largest is 7.6MB, and the dance step already
-//        prewarms that exact file for the stage, so the card grid adds no download of its own.
-//
-//  The clip a card needs is the same file the stage needs, so fetching it here is a prefetch rather
-//  than a cost: by the time the user presses Start it is already cached.
+//  Portraits, dance covers and the short home previews ship as transparent images.
+//  For additions without bundled art, try the catalog thumbnail or render a preview
+//  on demand. A serial render queue reuses the loaded model across dance cards.
 //
 
 import UIKit
@@ -37,17 +23,7 @@ final class ThumbRenderer {
     /// How many moments of a take are auditioned before one is drawn.
     private static let signatureSamples = 18
 
-    /// A card that moves: a short loop around the frame the still card poses on.
-    ///
-    /// Not a live scene per card. A dance card used to be a still because forty-four live ones meant
-    /// forty-four characters loaded and animating at once, which is what made this list unusable in
-    /// the first place. This is the cheap version of moving: the same offscreen renderer draws ten
-    /// frames of a 1.2 second window, they go to disk, and the card flips through them. Ten drawings
-    /// per dance, paid once, against one 3D scene per card paid every frame forever.
-    ///
-    /// Ten frames over 1.2 seconds is about eight a second. That is not film, and on a card this
-    /// size it does not need to be: what the user is asking of it is "what kind of dance is this",
-    /// which eight frames answers and a still does not.
+    /// Keep these in sync with the featured sequences in tools/render_dance_art.swift.
     static let loopFrames = 10
     static let loopWindow: Float = 1.2
     /// Loop frames are drawn smaller than the still: ten of them per dance would otherwise be a
@@ -63,6 +39,8 @@ final class ThumbRenderer {
     private let mem: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 120
+        // A decoded full-size portrait costs much more than a small gesture frame.
+        c.totalCostLimit = 48 * 1024 * 1024
         return c
     }()
 
@@ -134,12 +112,28 @@ final class ThumbRenderer {
 
     /// Portraits are loose bundle resources. Decode off the main thread and reuse across grids.
     func portrait(_ id: String) async -> UIImage? {
-        let name = "portrait_\(id)"
+        await bundledImage("portrait_\(id)")
+    }
+
+    func cachedDanceCover(_ id: String) -> UIImage? {
+        mem.object(forKey: "cover_\(id)" as NSString)
+    }
+
+    func danceCover(_ id: String) async -> UIImage? {
+        await bundledImage("cover_\(id)")
+    }
+
+    func gestureFrame(_ id: String, index: Int) async -> UIImage? {
+        await bundledImage("gesture_\(id)_\(index)")
+    }
+
+    private func bundledImage(_ name: String) async -> UIImage? {
         let key = name as NSString
         if let cached = mem.object(forKey: key) { return cached }
         guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
               let image = await decode(url) else { return nil }
-        mem.setObject(image, forKey: key)
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        mem.setObject(image, forKey: key, cost: cost)
         return image
     }
 

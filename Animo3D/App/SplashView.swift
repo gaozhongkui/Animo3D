@@ -26,107 +26,51 @@ struct SplashView: View {
     /// How long before admitting we are waiting on something.
     private let hintAfter: TimeInterval = 1.8
 
-    @State private var logoIn = false
-    @State private var titleIn = false
-    @State private var subtitleIn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
     @State private var showHint = false
-    @State private var bgOffset = CGSize.zero
-    @State private var logoPulse = false
 
     var body: some View {
         ZStack {
-            // 动态背景：让光圈缓慢漂移
-            dynamicGround
+            LivoTheme.stage.ignoresSafeArea()
+            Circle()
+                .fill(LivoTheme.blue.opacity(0.34))
+                .frame(width: 300, height: 300)
+                .blur(radius: 75)
+                .scaleEffect(revealed || reduceMotion ? 1.15 : 0.65)
 
             VStack(spacing: 22) {
-                mark
-                VStack(spacing: 8) {
-                    wordmark
-                    subtitle
+                LivoWordmark(animated: true, markColor: LivoTheme.ice)
+                    .scaleEffect(1.65)
+                    .frame(height: 64)
+                    .foregroundStyle(.white)
+                Text("Fill your space with dance")
+                    .font(.subheadline.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white.opacity(0.86))
+                    .offset(y: revealed || reduceMotion ? 0 : 8)
+                    .opacity(revealed || reduceMotion ? 1 : 0)
+            }
+            .padding(.horizontal, 28)
+
+            if showHint {
+                VStack {
+                    Spacer()
+                    if reduceMotion {
+                        ProgressView().tint(.white)
+                    } else {
+                        BrandShimmerBar()
+                    }
                 }
-                hint
-                    .frame(height: 28)
+                .padding(.bottom, 40)
+            }
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.48)) {
+                revealed = true
             }
         }
         .task { await hold() }
-        .onAppear {
-            // 编排式入场动画
-            withAnimation(.spring(response: 0.8, dampingFraction: 0.7)) {
-                logoIn = true
-            }
-
-            withAnimation(.easeOut(duration: 0.6).delay(0.3)) {
-                titleIn = true
-            }
-
-            withAnimation(.easeOut(duration: 0.6).delay(0.5)) {
-                subtitleIn = true
-            }
-
-            // 背景呼吸动画
-            withAnimation(.easeInOut(duration: 8).repeatForever(autoreverses: true)) {
-                bgOffset = CGSize(width: 20, height: 15)
-            }
-
-            // 启动 Logo 呼吸效果
-            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
-                logoPulse = true
-            }
-        }
-    }
-
-    private var dynamicGround: some View {
-        ZStack {
-            LivoTheme.stage
-            Circle().fill(BrandLoading.light.opacity(0.18))
-                .frame(width: 320, height: 320).blur(radius: 90)
-                .offset(x: -90 + bgOffset.width, y: -170 + bgOffset.height)
-
-            Circle().fill(BrandLoading.glow.opacity(0.16))
-                .frame(width: 300, height: 300).blur(radius: 90)
-                .offset(x: 110 - bgOffset.width, y: 150 - bgOffset.height)
-        }
-        .ignoresSafeArea()
-    }
-
-    private var mark: some View {
-        ZStack {
-            Circle()
-                .fill(LinearGradient(colors: [BrandLoading.light, BrandLoading.glow],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 150, height: 150)
-                .blur(radius: 34)
-                .opacity(0.55)
-
-            LivoMark()
-                .scaleEffect(logoPulse ? 3.1 : 2.9)
-                .opacity(logoPulse ? 1.0 : 0.85)
-        }
-        .scaleEffect(logoIn ? 1 : 0.7)
-        .opacity(logoIn ? 1 : 0)
-    }
-
-    private var wordmark: some View {
-        Text("Livo 3D")
-            .font(.system(size: 44, weight: .black).italic())
-            .tracking(-1.5)
-            .foregroundStyle(.white)
-            .offset(y: titleIn ? 0 : 10)
-            .opacity(titleIn ? 1 : 0)
-    }
-
-    private var subtitle: some View {
-        Text("Fill your space with dance")
-            .font(.system(size: 14, weight: .medium))
-            .kerning(3)
-            .foregroundStyle(.white.opacity(0.62))
-            .offset(y: subtitleIn ? 0 : 8)
-            .opacity(subtitleIn ? 1 : 0)
-    }
-
-    @ViewBuilder
-    private var hint: some View {
-        if showHint { BrandShimmerBar().transition(.opacity) }
     }
 
     /// Wait only while the catalog is unavailable, with a bounded network wait.

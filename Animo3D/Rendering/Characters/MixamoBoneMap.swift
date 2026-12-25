@@ -12,7 +12,9 @@
 
 import Foundation
 import SceneKit
+#if !OFFLINE_ART
 import VRMKit
+#endif
 
 enum MixamoBoneMap {
 
@@ -137,6 +139,7 @@ struct BoneScheme {
         leftArm: "mixamorig_LeftArm", rightArm: "mixamorig_RightArm",
         leftUpLeg: "mixamorig_LeftUpLeg", rightUpLeg: "mixamorig_RightUpLeg")
 
+    #if !OFFLINE_ART
     /// The scheme for a model that ships its own VRM humanoid table.
     ///
     /// A `.vrm` names its nodes however its author felt like - `J_Bip_C_Hips`, `Bone_014`, a word
@@ -190,5 +193,5 @@ struct BoneScheme {
                           leftArm: leftArm, rightArm: rightArm,
                           leftUpLeg: leftUpLeg, rightUpLeg: rightUpLeg)
     }
-
+    #endif
 }

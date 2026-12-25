@@ -63,7 +63,7 @@ final class ProfileViewController: UIViewController {
                 )
             case .works:
                 if WorksStore.shared.works.isEmpty {
-                    let empty = Self.singleColumn(inset: sideInset + 18, estimate: 180, bottom: 24)
+                    let empty = Self.singleColumn(inset: sideInset + 18, estimate: 238, bottom: 24)
                     empty.boundarySupplementaryItems = [Self.createHeader()]
                     return empty
                 }
@@ -357,15 +357,50 @@ private struct ProBanner: View {
     }
 }
 
+private struct GalleryIllustration: View {
+    var body: some View {
+        ZStack {
+            poster("Armada", tint: 0xD6E4FA)
+                .rotationEffect(.degrees(-14))
+                .offset(x: -52, y: 5)
+            poster("Belly_Dance", tint: 0xE7E8FF)
+                .rotationEffect(.degrees(14))
+                .offset(x: 52, y: 5)
+            poster("Booty_Hip_Hop_Dance", tint: 0xC8DDFE)
+                .scaleEffect(1.08)
+            Image(systemName: "play.circle.fill")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(.white, LivoTheme.cobalt)
+                .offset(x: 26, y: 32)
+        }
+        .frame(height: 94)
+        .accessibilityHidden(true)
+    }
+
+    private func poster(_ dance: String, tint: UInt) -> some View {
+        DancePoster(id: dance)
+            .frame(width: 60, height: 78)
+            .background(Color(rgb: tint))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white, lineWidth: 2))
+            .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
+    }
+}
+
 private struct EmptyGallery: View {
     let openStudio: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "film.stack")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text("No Creations Yet").font(.headline)
+            GalleryIllustration()
+            VStack(spacing: 5) {
+                Text("No Creations Yet").font(.headline)
+                Text("Pick a character and a dance to get started.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             Button(action: openStudio) {
                 Label("Create", systemImage: "plus")
                     .font(.subheadline.bold())
@@ -378,7 +413,7 @@ private struct EmptyGallery: View {
             .accessibilityIdentifier("profile.create")
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
+        .padding(18)
         .profileCard()
     }
 }

@@ -269,6 +269,7 @@ final class VRMAnimationPlayer {
 
     private(set) var isPaused = false
 
+    #if !OFFLINE_ART
     func start() {
         stop()
         plantOffsetY = 0
@@ -284,6 +285,8 @@ final class VRMAnimationPlayer {
         link.add(to: .main, forMode: .common)
         self.link = link
     }
+
+    #endif
 
     /// Pause animation playback and halt CADisplayLink ticks to save CPU/GPU cycles when offscreen or backgrounded.
     func pause() {

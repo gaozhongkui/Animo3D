@@ -45,7 +45,16 @@ final class LaunchTests: XCTestCase {
         let finished = expectation(description: "Network cannot trap the user on Splash")
         let started = Date()
         try presentSplash { finished.fulfill() }
-        await fulfillment(of: [finished], timeout: 6.8)
+        try await Task.sleep(nanoseconds: 900_000_000)
+        let launchWindow = try XCTUnwrap(window)
+        let image = UIGraphicsImageRenderer(bounds: launchWindow.bounds).image { _ in
+            launchWindow.drawHierarchy(in: launchWindow.bounds, afterScreenUpdates: true)
+        }
+        let artwork = XCTAttachment(image: image)
+        artwork.name = "LaunchBrand"
+        artwork.lifetime = .keepAlways
+        add(artwork)
+        await fulfillment(of: [finished], timeout: 5.9)
         XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 5.9)
     }
 

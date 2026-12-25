@@ -207,8 +207,25 @@ swiftc -O tools/render_thumbs.swift Animo3D/Core/Motion/PoseRetargeter.swift Ani
 
 全身缩略图每张约 40 KB。缺少两种卡图时，应用才会尝试读取模型并在设备上渲染。
 
-它会一起编译 App 自己的 `PoseRetargeter`,所以 `dances` 模式的预览不可能和舞台渲染漂移。
-那个模式只是检查用的辅助,**不属于管线** —— App 的舞蹈卡是端上用内置角色 + clip 现渲的。
+`render_thumbs` 的 `dances` 模式仅用于检查动作。
+
+### 第 5 步补充 · 生成舞蹈封面和首页预览
+
+在支持 Metal 的 Apple Silicon Mac 上，从仓库根目录运行以下命令。工具复用 App 的骨骼映射和动作播放器，`OFFLINE_ART` 用于跳过实时播放和 VRMKit 依赖。
+
+```bash
+swiftc -D OFFLINE_ART -target arm64-apple-macosx14.0 \
+    Animo3D/Rendering/Animation/AnimationPlaybackClock.swift \
+    Animo3D/Rendering/Animation/VRMAnimationClip.swift \
+    Animo3D/Rendering/Animation/VRMAnimationPlayer.swift \
+    Animo3D/Rendering/Characters/MixamoBoneMap.swift \
+    tools/render_dance_art.swift -o "$TMPDIR/render_dance_art"
+"$TMPDIR/render_dance_art" assets_src/characters Animo3D/Res/danceArt assets_src/dances/*.vrma
+```
+
+每支舞生成一张 540 × 690 的透明封面 `cover_<Id>.png`。当前 67 支舞均有封面。工具中 `featured` 指定首页六支舞的角色，每支另生成 10 帧 210 × 268 的 `gesture_<Id>_0.png` 至 `gesture_<Id>_9.png`，整段共用取景范围。
+
+可以只传入变更的 VRMA 文件。更换首页舞蹈时同步更新 `featured`，重新渲染并清理不用的预览帧。选舞页默认显示本地封面，选中后再尝试播放当前角色的动作。新上架但尚未打包封面的舞蹈仍可在设备上渲染。
 
 ### 第 6 步 · 发布
 
@@ -318,7 +335,7 @@ dist/upload/thumbs/thumb_<Id>.png
 | 角色模型 | 远端 | 大,而且会持续新增 |
 | 舞蹈 clip | 远端 | 同上 |
 | 角色卡图 | 远端 | 新增角色时必须能跟着下发 |
-| **舞蹈卡图** | 都不在 | 端上用内置角色 + clip 现渲 |
+| **舞蹈卡图** | 内置 | 本地封面和热门舞蹈预览帧随 App 发布 |
 | **音乐** | 内置 | 4 个固定文件;包内那份本来就优先命中,列进去只是白传 14MB |
 | **内置角色 + 舞蹈** | 内置,并在 index 里声明 | 让首启零下载也能完整表演一支舞 |
 
@@ -400,6 +417,8 @@ Girl_D.scn
 | `fbx_to_vrma.py` | Mixamo 动画 FBX → `assets_src/dances/` 下的 `.vrma`(全身 52 根骨,含手指);`--check` 校验 |
 | `compress_textures.swift` | 压缩 `.scn` 内嵌贴图;幂等;附带 roughness 抬底 |
 | `render_thumbs.swift` | 离线卡图(`characters` 模式进管线;`dances` 模式只是预览辅助) |
+| `render_portraits.swift` | 为角色库生成透明半身照 |
+| `render_dance_art.swift` | 生成舞蹈封面和热门舞蹈预览帧 |
 | `inspect_model.swift` | 用 App 的方式加载模型并报告是否可用 |
 | `make_catalog.py` | 按磁盘现状生成 `index.json` 和上传目录树 |
 | `make_sky.py` | 从一张照片生成户外天空全景图(2:1 等距柱状);普通天空平铺三次,带主体(太阳)的照片用 `--span` 只占一段方位角,见下 |

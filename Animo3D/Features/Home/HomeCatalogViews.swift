@@ -3,7 +3,7 @@ import SwiftUI
 struct HomeHeader: View {
     var body: some View {
         HStack {
-            LivoWordmark()
+            LivoWordmark(animated: true)
             Spacer(minLength: 10)
             Button {
                 AppRouter.shared.openCharacters(.community)

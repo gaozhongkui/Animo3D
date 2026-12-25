@@ -55,23 +55,39 @@ enum LivoTheme {
 }
 
 struct LivoMark: View {
+    var animated = false
+    var color = LivoTheme.blue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var settled = false
+
     var body: some View {
         HStack(spacing: 2) {
             ForEach(0..<3, id: \.self) { index in
-                Rectangle().frame(width: 6, height: index == 1 ? 26 : 20)
+                Rectangle()
+                    .frame(width: 6, height: index == 1 ? 26 : 20)
+                    .scaleEffect(y: animated && !reduceMotion && !settled ? 0.3 : 1)
+                    .animation(
+                        .spring(response: 0.42, dampingFraction: 0.64)
+                            .delay(Double(index) * 0.065),
+                        value: settled
+                    )
             }
         }
         .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.45, d: 1, tx: 11, ty: 0))
         .padding(.trailing, 11)
-        .foregroundStyle(LivoTheme.blue)
+        .foregroundStyle(color)
+        .onAppear { settled = true }
         .accessibilityHidden(true)
     }
 }
 
 struct LivoWordmark: View {
+    var animated = false
+    var markColor = LivoTheme.blue
+
     var body: some View {
         HStack(alignment: .top, spacing: 3) {
-            LivoMark().padding(.top, 5)
+            LivoMark(animated: animated, color: markColor).padding(.top, 5)
             Text(verbatim: "Livo")
                 .font(.system(size: 31, weight: .black).italic())
                 .tracking(-1.6)

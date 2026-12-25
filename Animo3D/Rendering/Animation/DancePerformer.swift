@@ -293,11 +293,14 @@ final class DancePerformer: ObservableObject {
     /// its own camera and must not be touched.
     ///
     /// - Parameter aspect: width / height of the box the view occupies.
-    func followCameraOnTake(aspect: Float) {
+    func followCameraOnTake(aspect: Float, onPose: (() -> Void)? = nil) {
         controller.beginCameraFollow(aspect: aspect)
         // `onFrame` fires from the player's own display link, straight after the pose for that
         // frame is written - which is exactly when the bounds are worth measuring.
-        vrmaPlayer?.onFrame = { [weak controller] _ in controller?.stepCameraFollow() }
+        vrmaPlayer?.onFrame = { [weak controller] _ in
+            controller?.stepCameraFollow()
+            onPose?()
+        }
     }
 
     /// Aim the camera at everything the loaded take does, once, so the dancer stays inside a view

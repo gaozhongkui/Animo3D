@@ -3,7 +3,6 @@
 //  Animo3D
 //
 //  Dance Studio: Select Character + Select Dance -> Character starts dancing.
-//  Character .scn and dance .json are both from the App bundle; the list is described by manifest.json (can be replaced with network downloads later).
 //
 
 import SwiftUI
@@ -18,6 +17,7 @@ struct DanceStudioView: View {
     @ObservedObject private var remoteAssets = RemoteAssets.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @StateObject private var stage = DancePerformer(owner: "DanceStage", groundEnabled: true)
     @StateObject private var recorder = SceneViewRecorder()
@@ -280,22 +280,8 @@ struct DanceStudioView: View {
         )
     }
 
-
     private var previewCharacter: String {
         character.isEmpty ? BuiltInAssets.characterId : character
-    }
-
-    /// Subtitle for a dance card: how long the take actually runs.
-    ///
-    /// This used to read "128 BPM · House", made up from `key.hashValue`. Two problems. It was
-    /// invented data presented as fact - nothing in the catalog knows a dance's BPM or genre. And
-    /// `hashValue` is seeded per process in Swift, so the comment claiming it was deterministic was
-    /// wrong: every launch gave the same dance a different tempo and a different genre. The index
-    /// carries the real duration, so show that.
-    private func danceMeta(_ d: DanceItem) -> String {
-        guard let seconds = d.duration, seconds > 0 else { return "Ready to dance" }
-        let s = Int(seconds.rounded())
-        return s < 60 ? "\(s)s" : String(format: "%d:%02d", s / 60, s % 60)
     }
 
     private var filteredDances: [DanceItem] {
@@ -345,104 +331,110 @@ struct DanceStudioView: View {
             }
     }
 
-    // MARK: Step 2 - select dance (cards are pre-rendered art, see DanceThumb)
+    // MARK: Step 2 - choose a dance
+
     private var danceStep: some View {
-        VStack(spacing: 0) {
+        let column = GridItem(.adaptive(minimum: 144), spacing: 14, alignment: .top)
+        let visible = displayedDances
+        return VStack(spacing: 0) {
             if !remoteAssets.danceCategories.isEmpty {
                 danceCategoryPicker
             }
-
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 14)], spacing: 16) {
-                    ForEach(Array(displayedDances.enumerated()), id: \.element.id) { i, d in
-                        let isSelected = dance == d.id
-                        VStack(alignment: .leading, spacing: 10) {
-                            ZStack(alignment: .bottomLeading) {
-                                Group {
-                                    if isSelected && DeviceTier.allowsLiveDanceCards {
-                                        LivoTheme.silver
-                                            .overlay {
-                                                LiveDanceView(
-                                                    character: previewCharacter,
-                                                    dance: d.id,
-                                                    accent: CardBackdrop.accent(for: i)
-                                                )
-                                            }
-                                            .aspectRatio(3.0 / 4.0, contentMode: .fill)
-                                    } else {
-                                        DanceCardView(character: previewCharacter, dance: d.id, style: i,
-                                                      animated: true)
-                                            .aspectRatio(3.0/4.0, contentMode: .fill)
-                                    }
-                                }
-                                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [.clear, .black.opacity(0.82)],
-                                                startPoint: UnitPoint(x: 0.5, y: 0.55),
-                                                endPoint: .bottom
-                                            )
-                                        )
-                                }
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    // Two lines: "Booty Hip Hop Dance" and "Dancing Maraschino Step" do
-                                    // not fit on one at this size, and a truncated dance name is the
-                                    // one thing on this card the user is actually reading.
-                                    Text(d.name)
-                                        .font(.system(size: 15, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(2)
-                                        .minimumScaleFactor(0.85)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Text(danceMeta(d)).font(.system(size: 10)).foregroundStyle(.white.opacity(0.85))
-                                }
-                                .padding(12)
-
-                                if pro.danceLocked(d.id, in: contentAccess) {
-                                    ProLockBadge()
-                                        .padding(12)
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                LazyVGrid(columns: [column], spacing: 18) {
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
+                        danceTile(item, style: index)
+                            .onAppear {
+                                if index >= visible.count - 4 && visible.count < filteredDances.count {
+                                    danceDisplayCount = min(visible.count + 12, filteredDances.count)
                                 }
                             }
-                        }
-                        .overlay {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .strokeBorder(LivoTheme.accent, lineWidth: 3)
-                            }
-                        }
-                        .overlay(alignment: .topTrailing) {
-                            if isSelected {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(.white, LivoTheme.cobalt)
-                                    .padding(9)
-                            }
-                        }
-                        .onTapGesture {
-                            HapticManager.light()
-                            chooseDance(d.id)
-                        }
-                        .onAppear {
-                            // Infinite scroll batching: append 12 more cards when near the bottom
-                            if i >= displayedDances.count - 4 && displayedDances.count < filteredDances.count {
-                                danceDisplayCount = min(danceDisplayCount + 12, filteredDances.count)
-                            }
-                        }
                     }
                 }
-                // Top padding is not decoration: a card's selection stroke, its shadow and (on the
-                // dance grid) its 1.03 scale all extend past its own bounds, and with the grid flush
-                // against the scroll view's top edge the first row had all three clipped off.
-                .padding(.horizontal).padding(.top, 12).padding(.bottom, 20)
+                .padding(.horizontal)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
             }
         }
     }
 
+    private func danceTile(_ item: DanceItem, style: Int) -> some View {
+        let selected = dance == item.id
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return Button {
+            HapticManager.light()
+            chooseDance(item.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                danceArtwork(item, style: style, selected: selected)
+                    .aspectRatio(0.81, contentMode: .fit)
+                    .clipShape(shape)
+                    .overlay {
+                        if selected { shape.strokeBorder(LivoTheme.accent, lineWidth: 3) }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(.white, LivoTheme.cobalt)
+                                .padding(9)
+                                .accessibilityHidden(true)
+                        } else if pro.danceLocked(item.id, in: contentAccess) {
+                            ProLockBadge().padding(9)
+                        }
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        if let seconds = item.duration, seconds.isFinite, seconds > 0 {
+                            let duration = Duration.seconds(max(1, seconds.rounded()))
+                            Text(duration, format: .time(pattern: .minuteSecond))
+                                .font(.caption2.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(.black.opacity(0.7), in: Capsule())
+                                .padding(9)
+                                .accessibilityLabel(duration.formatted(.units(width: .wide)))
+                        }
+                    }
+                Text(verbatim: item.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(selected ? LivoTheme.accent : LivoTheme.ink)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardButtonStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("studio.dance.\(item.id)")
+    }
+
+    @ViewBuilder
+    private func danceArtwork(_ item: DanceItem, style: Int, selected: Bool) -> some View {
+        if selected && !reduceMotion && DeviceTier.allowsLiveDanceCards {
+            LivoTheme.silver
+                .overlay {
+                    DancePreview(
+                        character: previewCharacter,
+                        dance: item.id,
+                        accent: CardBackdrop.accent(for: style),
+                        aspect: 0.81
+                    )
+                    .id(previewCharacter + "|" + item.id)
+                }
+        } else {
+            DanceCardView(
+                character: previewCharacter,
+                dance: item.id,
+                style: style,
+                animated: !selected,
+                preferPoster: !selected
+            )
+        }
+    }
+
     // MARK: Step 3 - select music
+
     private var musicStep: some View {
         ScrollView {
             VStack(spacing: 10) {
