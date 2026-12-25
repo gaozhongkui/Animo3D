@@ -189,13 +189,23 @@ Mixamo 下载回来的贴图是原尺寸,而角色模型**约 93% 的体积是�
 
 ### 第 5 步 · 渲角色卡图
 
+首页、角色库和创作流程优先显示随应用打包的 768 × 768 透明半身照。新增或替换角色模型后，在支持 Metal 的 Mac 上从仓库根目录运行以下命令。
+
+```bash
+swift tools/render_portraits.swift Animo3D/Res/portraits assets_src/characters/*.scn
+```
+
+输出文件名为 `portrait_<Id>.png`。也可以只传入变更的模型。调整取景或手臂姿势仅影响卡片，源模型保持不变。删除内置角色时一并移除对应的半身照。
+
+远端目录仍使用下方的全身缩略图，供没有随包半身照的角色使用。
+
 ```bash
 swiftc -O tools/render_thumbs.swift Animo3D/Core/Motion/PoseRetargeter.swift Animo3D/Rendering/Characters/MixamoBoneMap.swift \
     -o /tmp/render_thumbs
 /tmp/render_thumbs characters assets_src/thumbs assets_src/characters/*.scn
 ```
 
-没有卡图的话,角色栅格为了画一个格子就得先下载模型 —— 一屏出图前要 191MB。卡图每张约 40KB。
+全身缩略图每张约 40 KB。缺少两种卡图时，应用才会尝试读取模型并在设备上渲染。
 
 它会一起编译 App 自己的 `PoseRetargeter`,所以 `dances` 模式的预览不可能和舞台渲染漂移。
 那个模式只是检查用的辅助,**不属于管线** —— App 的舞蹈卡是端上用内置角色 + clip 现渲的。

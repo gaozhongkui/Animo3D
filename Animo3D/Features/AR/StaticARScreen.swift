@@ -92,7 +92,7 @@ struct StaticARScreen: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(.black.opacity(0.55)))
+                        .background(Capsule().fill(LivoTheme.charcoal.opacity(0.85)))
                         .padding(.horizontal, 32)
                         .padding(.bottom, 150)
                 }
@@ -112,7 +112,7 @@ struct StaticARScreen: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(.black.opacity(0.55)))
+                        .background(Capsule().fill(LivoTheme.charcoal.opacity(0.85)))
                         .padding(.horizontal, 28)
                         .padding(.bottom, 120)
                 }
@@ -140,7 +140,7 @@ struct StaticARScreen: View {
                 VStack(spacing: 10) {
                     Image(systemName: "cube.transparent")
                         .font(.system(size: 34))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Color.white)
                     Text("This model could not be opened")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
@@ -157,7 +157,7 @@ struct StaticARScreen: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(.black.opacity(0.55)))
+                        .background(Capsule().fill(LivoTheme.charcoal.opacity(0.85)))
                         .padding(.bottom, 190)
                 }
                 .transition(.opacity)
@@ -239,7 +239,7 @@ struct StaticARScreen: View {
                     ProgressView().tint(.white)
                 } else {
                     RoundedRectangle(cornerRadius: recorder.isRecording ? 7 : 30, style: .continuous)
-                        .fill(Color.red)
+                        .fill(LivoTheme.blue)
                         .frame(
                             width: recorder.isRecording ? 30 : 60,
                             height: recorder.isRecording ? 30 : 60

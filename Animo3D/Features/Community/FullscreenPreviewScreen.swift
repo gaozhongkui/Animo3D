@@ -33,7 +33,7 @@ struct FullscreenPreviewScreen: View {
             Color.black.ignoresSafeArea()
 
             ZStack {
-                ProgressView().tint(.white)
+                ProgressView().tint(Color.white)
                 // The embed is transparent until it draws, so the spinner behind it shows through
                 // rather than being covered by a blank white page.
                 WebView(url: url)
@@ -55,7 +55,7 @@ struct FullscreenPreviewScreen: View {
             VStack {
                 HStack(alignment: .top) {
                     Text(title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline)
                         .foregroundStyle(.white)
                         .lineLimit(2)
                         .shadow(color: .black.opacity(0.6), radius: 4)
@@ -70,9 +70,9 @@ struct FullscreenPreviewScreen: View {
                 if showHint {
                     Text("Drag to rotate, pinch to zoom")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Color.white)
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(.black.opacity(0.5)))
+                        .background(Capsule().fill(LivoTheme.charcoal.opacity(0.85)))
                         .padding(.bottom, 28)
                         .transition(.opacity)
                         .allowsHitTesting(false)

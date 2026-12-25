@@ -1,37 +1,10 @@
-//
-//  ProfileViewController.swift
-//  Livo 3D
-//
-//  Me page: Clean, modern gallery style with a premium feel.
-//
-
-import SafariServices
-import UIKit
-import SwiftUI
-import AVFoundation
 import Combine
-
-/// The status-bar height the profile header has to leave clear.
-///
-/// The header deliberately bleeds its gradient to the very top of the screen - `ProfileNav` is
-/// wrapped in `.ignoresSafeArea()` - which also means the collection view has no safe-area inset to
-/// adjust to, so nothing pushes the content down on its own. The old layout's 80pt top padding hid
-/// that by being larger than any status bar; a compact header has to ask for the number.
-///
-/// Read once from the window: it does not change for the life of the app.
-nonisolated var profileSafeAreaTop: CGFloat {
-    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    let inset = scenes.flatMap { $0.windows }.first { $0.isKeyWindow }?.safeAreaInsets.top
-    let base = inset ?? scenes.first?.windows.first?.safeAreaInsets.top ?? 44
-    if UIDevice.current.userInterfaceIdiom == .pad {
-        return base + 44
-    }
-    return base
-}
+import SwiftUI
+import UIKit
 
 nonisolated enum ProfileSection: Int, CaseIterable { case header, pro, works }
 nonisolated enum ProfileItem: Hashable, Sendable {
-    case header(name: String, bio: String, avatar: String)
+    case header
     case pro
     case empty
     case work(URL)
@@ -48,7 +21,7 @@ final class ProfileViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = LivoTheme.paperColor
         setupCollectionView()
         setupDataSource()
         reload()
@@ -74,41 +47,25 @@ final class ProfileViewController: UIViewController {
     }
 
     private func setupCollectionView() {
-        let layout = UICollectionViewCompositionalLayout { [weak self] index, env in
-            guard let self = self else { return nil }
-            let section = Section(rawValue: index)!
+        let layout = UICollectionViewCompositionalLayout { index, env in
+            guard let section = Section(rawValue: index) else { return nil }
 
             let containerWidth = env.container.effectiveContentSize.width
             let maxContentWidth: CGFloat = 720
             let sideInset: CGFloat = max(0, (containerWidth - maxContentWidth) / 2)
 
             switch section {
-            case .header:
-                // 176, down from 360. The old header was a centred column - 80pt of padding, then
-                // a 100pt avatar, then name, bio and stats stacked under it - which took 41% of an
-                // iPhone screen to say a name and three numbers, and pushed My Creations below the
-                // fold on every launch. Same content, laid out across instead of down.
-                let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1),
-                                                  heightDimension: .absolute(176 + profileSafeAreaTop))
-                let s = NSCollectionLayoutSection(group: NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
-                if sideInset > 0 {
-                    s.contentInsets = .init(top: 0, leading: sideInset, bottom: 0, trailing: sideInset)
-                }
-                return s
-
-            case .pro:
-                let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(100))
-                let s = NSCollectionLayoutSection(group: NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
-                s.contentInsets = .init(top: 0, leading: sideInset + 20, bottom: 32, trailing: sideInset + 20)
-                return s
-
+            case .header, .pro:
+                return Self.singleColumn(
+                    inset: sideInset + 18,
+                    estimate: section == .header ? 270 : 84,
+                    bottom: section == .header ? 14 : 18
+                )
             case .works:
                 if WorksStore.shared.works.isEmpty {
-                    let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(200))
-                    let s = NSCollectionLayoutSection(group: NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
-                    s.contentInsets = .init(top: 0, leading: sideInset + 20, bottom: 20, trailing: sideInset + 20)
-                    s.boundarySupplementaryItems = [Self.createHeader(L("My Creations"))]
-                    return s
+                    let empty = Self.singleColumn(inset: sideInset + 18, estimate: 180, bottom: 24)
+                    empty.boundarySupplementaryItems = [Self.createHeader()]
+                    return empty
                 }
 
                 let effectiveWidth = containerWidth - (sideInset * 2)
@@ -121,8 +78,8 @@ final class ProfileViewController: UIViewController {
                 let rowHeight: CGFloat = effectiveWidth > 600 ? 180 : 150
                 let groupSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(rowHeight))
                 let s = NSCollectionLayoutSection(group: NSCollectionLayoutGroup.horizontal(layoutSize: groupSize, repeatingSubitem: item, count: columns))
-                s.contentInsets = .init(top: 4, leading: sideInset + 12, bottom: 32, trailing: sideInset + 12)
-                s.boundarySupplementaryItems = [Self.createHeader(L("My Creations"))]
+                s.contentInsets = .init(top: 4, leading: sideInset + 14, bottom: 32, trailing: sideInset + 14)
+                s.boundarySupplementaryItems = [Self.createHeader()]
                 return s
             }
         }
@@ -130,7 +87,7 @@ final class ProfileViewController: UIViewController {
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         collectionView.contentInsetAdjustmentBehavior = .never
-        collectionView.backgroundColor = .systemBackground
+        collectionView.backgroundColor = LivoTheme.paperColor
         collectionView.delegate = self
         view.addSubview(collectionView)
 
@@ -142,30 +99,61 @@ final class ProfileViewController: UIViewController {
         ])
     }
 
-    private static func createHeader(_ title: String) -> NSCollectionLayoutBoundarySupplementaryItem {
+    private static func singleColumn(
+        inset: CGFloat,
+        estimate: CGFloat,
+        bottom: CGFloat
+    ) -> NSCollectionLayoutSection {
+        let size = NSCollectionLayoutSize(
+            widthDimension: .fractionalWidth(1),
+            heightDimension: .estimated(estimate)
+        )
+        let group = NSCollectionLayoutGroup.vertical(
+            layoutSize: size,
+            subitems: [NSCollectionLayoutItem(layoutSize: size)]
+        )
+        let section = NSCollectionLayoutSection(group: group)
+        section.contentInsets = .init(top: 0, leading: inset, bottom: bottom, trailing: inset)
+        return section
+    }
+
+    private static func createHeader() -> NSCollectionLayoutBoundarySupplementaryItem {
         NSCollectionLayoutBoundarySupplementaryItem(
             layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(50)),
-            elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
+            elementKind: UICollectionView.elementKindSectionHeader,
+            alignment: .top
+        )
     }
 
     private func setupDataSource() {
-        let headerReg = UICollectionView.CellRegistration<CleanHeaderCell, Item> { cell, _, item in
-            if case let .header(n, b, _) = item {
-                cell.configure(name: n, bio: b)
-                cell.onSettingsTap = { [weak self] in self?.openSettings() }
+        typealias Registration = UICollectionView.CellRegistration<UICollectionViewCell, Item>
+        let headerReg = Registration { [weak self] cell, _, _ in
+            cell.contentConfiguration = UIHostingConfiguration {
+                CreatorHeader(
+                    works: UsageStats.works,
+                    viewed: UsageStats.communityViews,
+                    days: UsageStats.daysActive,
+                    settings: { [weak self] in self?.openSettings() }
+                )
             }
+            .margins(.all, 0)
         }
-        let proReg = UICollectionView.CellRegistration<ModernProCell, Item> { cell, _, _ in
-            // reload() runs from viewWillAppear, so buying inside the paywall and coming back
-            // re-evaluates this and the row stops advertising an upgrade the user already has.
-            cell.apply(plan: ProStore.shared.activeTier)
-            cell.onTap = { [weak self] in self?.openPaywall() }
+        let proReg = Registration { [weak self] cell, _, _ in
+            cell.contentConfiguration = UIHostingConfiguration {
+                ProBanner(plan: ProStore.shared.activeTier) { [weak self] in
+                    self?.openPaywall()
+                }
+            }
+            .margins(.all, 0)
         }
         let workReg = UICollectionView.CellRegistration<GalleryWorkCell, URL> { cell, _, url in
             cell.configure(url: url)
         }
-        let emptyReg = UICollectionView.CellRegistration<EmptyWorksCell, Item> { [weak self] cell, _, _ in
-            cell.onTap = { self?.openStudio() }
+        let emptyReg = Registration { [weak self] cell, _, _ in
+            cell.contentConfiguration = UIHostingConfiguration {
+                EmptyGallery { [weak self] in self?.openStudio() }
+            }
+            .margins(.all, 0)
         }
 
         dataSource = .init(collectionView: collectionView) { cv, indexPath, item in
@@ -189,12 +177,12 @@ final class ProfileViewController: UIViewController {
     @objc private func reload() {
         var snap = NSDiffableDataSourceSnapshot<Section, Item>()
         snap.appendSections([.header, .pro, .works])
-        snap.appendItems([.header(name: L("Livo Creator"), bio: L("Exploring the infinity of 3D motion ✨"), avatar: "")], toSection: .header)
+        snap.appendItems([.header], toSection: .header)
         snap.appendItems([.pro], toSection: .pro)
         let works = WorksStore.shared.works
         snap.appendItems(works.isEmpty ? [.empty] : works.map { .work($0) }, toSection: .works)
         if dataSource.snapshot().indexOfItem(.pro) != nil {
-            snap.reconfigureItems([.pro])
+            snap.reconfigureItems([.header, .pro])
         }
         dataSource.apply(snap, animatingDifferences: false)
     }
@@ -238,259 +226,170 @@ extension ProfileViewController: UICollectionViewDelegate {
         cv.deselectItem(at: ip, animated: true)
         guard let item = dataSource.itemIdentifier(for: ip) else { return }
         switch item {
-        case .pro: openPaywall()
         case .work(let url): openWork(url)
         default: break
         }
     }
 }
 
-// MARK: - Cells
+private struct CreatorHeader: View {
+    let works: Int
+    let viewed: Int
+    let days: Int
+    let settings: () -> Void
 
-private final class CleanHeaderCell: UICollectionViewCell {
-    var onSettingsTap: (() -> Void)?
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                LivoMark()
+                Text("Me").font(.title.bold()).tracking(-0.8)
+                Spacer()
+                CircleButton(system: "gearshape", action: settings)
+                    .accessibilityLabel("Settings")
+                    .accessibilityIdentifier("profile.settings")
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Livo Creator")
+                            .font(.title.bold().italic())
+                            .tracking(-0.8)
+                        Text("Exploring the infinity of 3D motion ✨")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image("ProDanceHipHop")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 120, height: 125)
+                        .scaleEffect(1.34)
+                        .background {
+                            Circle()
+                                .fill(LivoTheme.accent.opacity(0.09))
+                                .scaleEffect(1.22)
+                                .offset(y: 12)
+                        }
+                        .accessibilityHidden(true)
+                }
+                .padding(16)
+                .background {
+                    LinearGradient(
+                        colors: [.clear, LivoTheme.accent.opacity(0.06)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
+                .clipped()
 
-    private let meshBg = UIView()
-    private let grad = CAGradientLayer()
-    private let neonRing = UIView()
-    private let avatarContainer = UIView()
-    private let avatarGradient = CAGradientLayer()
-    private let avatarSymbol = UIImageView(image: UIImage(systemName: "figure.dance"))
-    private let glassOverlay = UIView()
-    private let settingsBtn = UIButton(type: .system)
-
-    private var worksValue: UILabel?
-    private var viewsValue: UILabel?
-    private var daysValue: UILabel?
-
-    private let nameLabel = UILabel()
-    private let bioLabel = UILabel()
-    private let statsStack = UIStackView()
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        grad.frame = meshBg.bounds
-        if traitCollection.userInterfaceIdiom == .pad {
-            contentView.layer.cornerRadius = 24
-            contentView.clipsToBounds = true
-        } else {
-            contentView.layer.cornerRadius = 0
+                HStack(alignment: .top, spacing: 4) {
+                    stat("Works", value: works.formattedAbbreviated)
+                    Divider()
+                    stat("Viewed", value: viewed.formattedAbbreviated)
+                    Divider()
+                    stat("Days", value: String(days))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 16)
+            }
+            .foregroundStyle(LivoTheme.ink)
+            .profileCard()
         }
     }
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-
-        meshBg.backgroundColor = UIColor(rgb: 0x6366F1).withAlphaComponent(0.08)
-        meshBg.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(meshBg)
-
-        grad.colors = [UIColor(rgb: 0x6366F1).withAlphaComponent(0.12).cgColor, UIColor.white.cgColor]
-        meshBg.layer.addSublayer(grad)
-
-        neonRing.layer.cornerRadius = 39
-        neonRing.layer.borderWidth = 1.5
-        neonRing.layer.borderColor = UIColor(rgb: 0x6366F1).withAlphaComponent(0.3).cgColor
-        neonRing.layer.shadowColor = UIColor(rgb: 0x6366F1).cgColor
-        neonRing.layer.shadowOffset = .zero
-        neonRing.layer.shadowRadius = 10
-        neonRing.layer.shadowOpacity = 0.3
-        neonRing.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(neonRing)
-
-        avatarContainer.layer.cornerRadius = 33; avatarContainer.clipsToBounds = true
-        avatarContainer.backgroundColor = .white; avatarContainer.layer.borderWidth = 2; avatarContainer.layer.borderColor = UIColor.white.cgColor
-        avatarContainer.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(avatarContainer)
-
-        avatarGradient.colors = [UIColor(rgb: 0x4F46E5).cgColor, UIColor(rgb: 0xA855F7).cgColor]
-        avatarGradient.startPoint = .zero; avatarGradient.endPoint = CGPoint(x: 1, y: 1)
-        avatarGradient.frame = CGRect(x: 0, y: 0, width: 66, height: 66)
-        avatarContainer.layer.addSublayer(avatarGradient)
-
-        avatarSymbol.tintColor = .white; avatarSymbol.contentMode = .scaleAspectFit
-        avatarSymbol.preferredSymbolConfiguration = .init(pointSize: 28, weight: .bold)
-        avatarSymbol.translatesAutoresizingMaskIntoConstraints = false
-        avatarContainer.addSubview(avatarSymbol)
-
-        glassOverlay.backgroundColor = .clear
-        let glassGrad = CAGradientLayer()
-        glassGrad.colors = [UIColor.white.withAlphaComponent(0.4).cgColor, UIColor.clear.cgColor]
-        glassGrad.frame = CGRect(x: 0, y: 0, width: 66, height: 66)
-        glassGrad.startPoint = .zero; glassGrad.endPoint = CGPoint(x: 0.5, y: 0.5)
-        glassOverlay.layer.addSublayer(glassGrad)
-        glassOverlay.translatesAutoresizingMaskIntoConstraints = false
-        avatarContainer.addSubview(glassOverlay)
-
-        settingsBtn.setImage(UIImage(systemName: "gearshape.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .bold)), for: .normal)
-        settingsBtn.tintColor = .label.withAlphaComponent(0.6)
-        settingsBtn.translatesAutoresizingMaskIntoConstraints = false
-        settingsBtn.addTarget(self, action: #selector(settingsTap), for: .touchUpInside)
-        contentView.addSubview(settingsBtn)
-
-        nameLabel.font = .roundedFont(ofSize: 22, weight: .black); nameLabel.textAlignment = .natural
-        nameLabel.translatesAutoresizingMaskIntoConstraints = false; contentView.addSubview(nameLabel)
-
-        bioLabel.font = .systemFont(ofSize: 13); bioLabel.textColor = .secondaryLabel
-        bioLabel.textAlignment = .natural
-        bioLabel.numberOfLines = 2
-        bioLabel.adjustsFontSizeToFitWidth = true
-        bioLabel.minimumScaleFactor = 0.85
-        bioLabel.translatesAutoresizingMaskIntoConstraints = false; contentView.addSubview(bioLabel)
-
-        setupStats()
-
-        NSLayoutConstraint.activate([
-            meshBg.topAnchor.constraint(equalTo: contentView.topAnchor),
-            meshBg.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            meshBg.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            meshBg.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-
-            neonRing.centerXAnchor.constraint(equalTo: avatarContainer.centerXAnchor),
-            neonRing.centerYAnchor.constraint(equalTo: avatarContainer.centerYAnchor),
-            neonRing.widthAnchor.constraint(equalToConstant: 78),
-            neonRing.heightAnchor.constraint(equalToConstant: 78),
-
-            avatarContainer.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
-            avatarContainer.topAnchor.constraint(equalTo: contentView.topAnchor,
-                                                constant: 20 + profileSafeAreaTop),
-            avatarContainer.widthAnchor.constraint(equalToConstant: 66),
-            avatarContainer.heightAnchor.constraint(equalToConstant: 66),
-
-            avatarSymbol.centerXAnchor.constraint(equalTo: avatarContainer.centerXAnchor),
-            avatarSymbol.centerYAnchor.constraint(equalTo: avatarContainer.centerYAnchor),
-
-            glassOverlay.topAnchor.constraint(equalTo: avatarContainer.topAnchor),
-            glassOverlay.leadingAnchor.constraint(equalTo: avatarContainer.leadingAnchor),
-            glassOverlay.trailingAnchor.constraint(equalTo: avatarContainer.trailingAnchor),
-            glassOverlay.bottomAnchor.constraint(equalTo: avatarContainer.bottomAnchor),
-
-            settingsBtn.topAnchor.constraint(equalTo: contentView.topAnchor, constant: profileSafeAreaTop + 12),
-            settingsBtn.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
-            settingsBtn.widthAnchor.constraint(equalToConstant: 44),
-            settingsBtn.heightAnchor.constraint(equalToConstant: 44),
-
-            // Name and bio beside the avatar, not under it. Vertically centred on the avatar so
-            // one line or two both sit right.
-            nameLabel.leadingAnchor.constraint(equalTo: avatarContainer.trailingAnchor, constant: 16),
-            nameLabel.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -24),
-            nameLabel.bottomAnchor.constraint(equalTo: avatarContainer.centerYAnchor, constant: -2),
-
-            bioLabel.leadingAnchor.constraint(equalTo: nameLabel.leadingAnchor),
-            bioLabel.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -24),
-            bioLabel.topAnchor.constraint(equalTo: nameLabel.bottomAnchor, constant: 4),
-
-            // Stats across the full width under both, which is where the reclaimed height went.
-            statsStack.topAnchor.constraint(equalTo: avatarContainer.bottomAnchor, constant: 22),
-            statsStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 32),
-            statsStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -32)
-        ])
+    private func stat(_ label: LocalizedStringKey, value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(verbatim: value).font(.title3.bold())
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
-
-    @objc private func settingsTap() { onSettingsTap?() }
-
-    private func setupStats() {
-        statsStack.axis = .horizontal; statsStack.distribution = .fillEqually; statsStack.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(statsStack)
-        // Built here and refilled in configure(): the cell is reused, and these change while the
-        // app is running - a new recording, another community model opened.
-        statsStack.addArrangedSubview(statItem(v: "0", l: L("Works"), ref: &worksValue))
-        statsStack.addArrangedSubview(statItem(v: "0", l: L("Viewed"), ref: &viewsValue))
-        statsStack.addArrangedSubview(statItem(v: "0", l: L("Days"), ref: &daysValue))
-    }
-
-    /// Fill in the real numbers. Called from configure, which runs on every reload, so opening the
-    /// tab after recording something shows the new count.
-    private func applyStats() {
-        worksValue?.text = UsageStats.works.formattedAbbreviated
-        viewsValue?.text = UsageStats.communityViews.formattedAbbreviated
-        daysValue?.text = String(UsageStats.daysActive)
-    }
-
-    private func statItem(v: String, l: String, ref: inout UILabel?) -> UIView {
-        let view = UIView()
-        let vL = UILabel(); vL.text = v; vL.font = .roundedFont(ofSize: 22, weight: .bold); vL.textAlignment = .center; vL.translatesAutoresizingMaskIntoConstraints = false
-        ref = vL
-        let lL = UILabel(); lL.text = l; lL.font = .systemFont(ofSize: 12); lL.textColor = .secondaryLabel; lL.textAlignment = .center; lL.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(vL); view.addSubview(lL)
-        NSLayoutConstraint.activate([
-            vL.topAnchor.constraint(equalTo: view.topAnchor), vL.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            lL.topAnchor.constraint(equalTo: vL.bottomAnchor, constant: 4), lL.bottomAnchor.constraint(equalTo: view.bottomAnchor), lL.centerXAnchor.constraint(equalTo: view.centerXAnchor)
-        ])
-        return view
-    }
-    func configure(name: String, bio: String) {
-        nameLabel.text = name; bioLabel.text = bio
-        applyStats()
-    }
-    required init?(coder: NSCoder) { fatalError() }
 }
 
-private final class ModernProCell: UICollectionViewCell {
-    var onTap: (() -> Void)?
-    private let title = UILabel()
-    private let sub = UILabel()
+private extension View {
+    func profileCard() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return background(LivoTheme.surface)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.primary.opacity(0.055)))
+    }
+}
 
-    /// Copy depends on whether the user already owns Pro. It stays tappable either way: the paywall
-    /// is also where an owner finds Terms and Privacy.
-    func apply(plan: ProStore.Tier?) {
-        title.text = plan != nil ? "Livo 3D Pro" : L("Upgrade Livo 3D Pro")
+private struct ProBanner: View {
+    let plan: ProStore.Tier?
+    let action: () -> Void
+
+    private var subtitle: LocalizedStringKey {
         switch plan {
-        case .lifetime: sub.text = L("Lifetime Access")
-        case .monthly: sub.text = L("Monthly Subscription")
-        case nil: sub.text = L("Unlock All Characters")
+        case .lifetime: return "Lifetime Access"
+        case .monthly: return "Monthly Subscription"
+        case nil: return "Unlock All Characters"
         }
     }
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        contentView.backgroundColor = UIColor(rgb: 0x1C1C1E)
-        contentView.layer.cornerRadius = 22; contentView.clipsToBounds = true
 
-        let crown = UIImageView(image: UIImage(systemName: "crown.fill"))
-        crown.tintColor = UIColor(rgb: 0xFFD60A); crown.contentMode = .scaleAspectFit
-
-        title.textColor = .white; title.font = .systemFont(ofSize: 17, weight: .bold)
-        sub.textColor = .systemGray; sub.font = .systemFont(ofSize: 13)
-
-        let vStack = UIStackView(arrangedSubviews: [title, sub]); vStack.axis = .vertical; vStack.spacing = 2
-        let hStack = UIStackView(arrangedSubviews: [crown, vStack]); hStack.axis = .horizontal; hStack.spacing = 16; hStack.alignment = .center
-        hStack.translatesAutoresizingMaskIntoConstraints = false; contentView.addSubview(hStack)
-
-        let arrow = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(weight: .bold)))
-        arrow.tintColor = .systemGray2; arrow.translatesAutoresizingMaskIntoConstraints = false; contentView.addSubview(arrow)
-
-        NSLayoutConstraint.activate([
-            hStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
-            hStack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            crown.widthAnchor.constraint(equalToConstant: 26), crown.heightAnchor.constraint(equalToConstant: 26),
-            arrow.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
-            arrow.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
-        ])
-        contentView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(btnTap)))
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "crown")
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(LivoTheme.charcoal, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(plan == nil ? "Upgrade Livo 3D Pro" : "Livo 3D Pro")
+                        .font(.headline)
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right").accessibilityHidden(true)
+            }
+            .padding(16)
+            .foregroundStyle(LivoTheme.ink)
+            .profileCard()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("profile.pro")
     }
-    @objc private func btnTap() { onTap?() }
-    required init?(coder: NSCoder) { fatalError() }
 }
 
+private struct EmptyGallery: View {
+    let openStudio: () -> Void
 
-private final class EmptyWorksCell: UICollectionViewCell {
-    var onTap: (() -> Void)?
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        contentView.layer.cornerRadius = 24; contentView.backgroundColor = .systemGray6
-        let l = UILabel(); l.text = L("No Creations Yet"); l.font = .systemFont(ofSize: 15, weight: .medium); l.textColor = .secondaryLabel
-        let b = UIButton(type: .system); b.setTitle(L("Start Recording"), for: .normal); b.addAction(UIAction { [weak self] _ in self?.onTap?() }, for: .touchUpInside)
-        let s = UIStackView(arrangedSubviews: [l, b]); s.axis = .vertical; s.alignment = .center; s.spacing = 8; s.translatesAutoresizingMaskIntoConstraints = false; contentView.addSubview(s)
-        NSLayoutConstraint.activate([s.centerXAnchor.constraint(equalTo: contentView.centerXAnchor), s.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)])
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "film.stack")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+            Text("No Creations Yet").font(.headline)
+            Button(action: openStudio) {
+                Label("Create", systemImage: "plus")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24)
+                    .frame(minHeight: 44)
+                    .background(LivoTheme.cobalt, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("profile.create")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .profileCard()
     }
-    required init?(coder: NSCoder) { fatalError() }
 }
 
 private final class TitleHeader: UICollectionReusableView {
     let label = UILabel()
     override init(frame: CGRect) {
         super.init(frame: frame)
-        label.font = .roundedFont(ofSize: 20, weight: .bold); label.translatesAutoresizingMaskIntoConstraints = false; addSubview(label)
+        label.font = .systemFont(ofSize: 21, weight: .bold)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
         NSLayoutConstraint.activate([label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4), label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10)])
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -501,7 +400,7 @@ private final class TitleHeader: UICollectionReusableView {
 struct ProfileView: View {
     var body: some View {
         ProfileNav()
-            .ignoresSafeArea()
+            .background(LivoTheme.paper.ignoresSafeArea())
             .trackScreen("Me")
     }
 }

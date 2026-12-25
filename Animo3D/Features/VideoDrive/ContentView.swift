@@ -65,7 +65,7 @@ struct VideoDriveView: View {
 
     var body: some View {
         ZStack {
-            Color(.systemBackground).ignoresSafeArea()
+            LivoTheme.paper.ignoresSafeArea()
 
             if step == .perform {
                 performStep				
@@ -79,8 +79,9 @@ struct VideoDriveView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    Divider().padding(.horizontal)
-                    bottomBar.padding(.top, 12)
+                    if step != .video || videoURL != nil {
+                        bottomBar.padding(.top, 12)
+                    }
                 }
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
@@ -101,6 +102,7 @@ struct VideoDriveView: View {
                 )
             }
         }
+        .tint(LivoTheme.accent)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)   // The wizard ships its own header and back button
         .sheet(isPresented: $showShare) { if let url = shareURL { ShareSheet(items: [url]) } }
@@ -121,8 +123,7 @@ struct VideoDriveView: View {
             }
         }
         .fullScreenCover(item: $zoomChar) { c in
-            let idx = remoteAssets.characters.firstIndex { $0.id == c.id } ?? 0
-            CharacterPreviewPage(key: c.id, name: c.name, style: idx)
+            CharacterPreviewPage(key: c.id, name: c.name)
         }
         .onChange(of: pickerItem) { item in
             guard let item else { return }
@@ -176,29 +177,13 @@ struct VideoDriveView: View {
 
     private var stepHeader: some View {
         let titles: [LocalizedStringKey] = ["Select Video", "Select Character", "Character Motion"]
-        return HStack(spacing: 20) {
-            CircleButton(system: step == .video ? "xmark" : "chevron.left") { back() }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(titles[step.rawValue])
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                Text("Step \(step.rawValue + 1) of 3")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            HStack(spacing: 4) {
-                ForEach(0..<3) { i in
-                    Capsule()
-                        .fill(i <= step.rawValue ? Color.accentColor : Color.accentColor.opacity(0.2))
-                        .frame(width: i == step.rawValue ? 20 : 8, height: 4)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        return CreationHeader(
+            title: titles[step.rawValue],
+            caption: String(format: L("Step %lld of 3"), step.rawValue + 1),
+            index: step.rawValue,
+            count: 3,
+            back: back
+        )
     }
 
     // MARK: Step 1 - pick the source clip
@@ -207,7 +192,7 @@ struct VideoDriveView: View {
         VStack(spacing: 14) {
             ZStack {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color(.secondarySystemBackground))
+                    .fill(previewPlayer == nil ? LivoTheme.surface : Color.black)
 
                 if let player = previewPlayer {
                     // Deliberately not AVKit's VideoPlayer. Now that the steps live in one view,
@@ -217,14 +202,24 @@ struct VideoDriveView: View {
                     PlayerView(player: player, videoRect: $previewRect)
                         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 } else {
-                    VStack(spacing: 12) {
-                        Image(systemName: "video.badge.plus")
-                            .font(.system(size: 42))
-                            .foregroundStyle(Color.accentColor)
-                        Text("Select a video as motion source")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 10) {
+                        Image("ProDanceFreestyle")
+                            .resizable()
+                            .scaledToFit()
+                            .background {
+                                Circle()
+                                    .fill(LivoTheme.accent.opacity(0.07))
+                                    .padding(16)
+                            }
+                            .accessibilityHidden(true)
+                        Label("Select a video as motion source", systemImage: "video.badge.plus")
+                            .font(.headline)
+                            .foregroundStyle(LivoTheme.ink)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 16)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(.vertical, 20)
                 }
                 if source.isImporting {
                     ProgressView("Importing video…")
@@ -247,69 +242,27 @@ struct VideoDriveView: View {
                     Label(videoURL == nil ? "Select Video" : "Reselect", systemImage: "photo.on.rectangle")
                         .font(.subheadline.weight(.medium))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(LivoPrimaryButton())
+                .padding(.horizontal, 18)
                 if source.isImporting {
                     Button("Cancel") { source.cancelImport() }
                         .font(.subheadline)
                 }
             }
-            .padding(.bottom, 4)
+            .padding(.bottom, 10)
         }
     }
 
     // MARK: Step 2 - pick who performs it
 
     private var characterStep: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 16) {
-                ForEach(Array(remoteAssets.characters.enumerated()), id: \.element.id) { i, c in
-                    let isSelected = character == c.id
-                    VStack(alignment: .leading, spacing: 10) {
-                        ZStack(alignment: .bottomLeading) {
-                            CharacterThumbView(characterKey: c.id, style: i)
-                                .aspectRatio(3.0 / 4.0, contentMode: .fill)
-                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                        .stroke(isSelected ? CardBackdrop.accent(for: i).opacity(0.95)
-                                                           : .white.opacity(0.12),
-                                                lineWidth: isSelected ? 2.5 : 0.5)
-                                )
-                                .shadow(color: isSelected ? CardBackdrop.accent(for: i).opacity(0.4)
-                                                          : .black.opacity(0.25),
-                                        radius: isSelected ? 15 : 8, x: 0, y: isSelected ? 8 : 4)
-
-                            if pro.characterLocked(c.id, in: contentAccess) {
-                                ProLockBadge()
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            }
-                            if isSelected {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(.white, Color.accentColor)
-                                    .font(.title2)
-                                    .padding(10)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                            }
-                        }
-
-                        Text(c.name)
-                            .font(.system(size: 15, weight: .bold))
-                            .padding(.horizontal, 4)
-                    }
-                    .onTapGesture {
-                        HapticManager.light()
-                        chooseCharacter(c.id)
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        ZoomButton { zoomChar = c }
-                            .padding(12)
-                            .opacity(isSelected ? 1 : 0.6)
-                    }
-                }
-            }
-            .padding(.horizontal).padding(.bottom, 20)
-        }
+        CharacterSelectionGrid(
+            characters: remoteAssets.characters,
+            selection: character,
+            locked: { pro.characterLocked($0, in: contentAccess) },
+            select: chooseCharacter,
+            preview: { zoomChar = $0 }
+        )
     }
 
     // MARK: Step 3 - the result
@@ -433,7 +386,7 @@ struct VideoDriveView: View {
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(.black.opacity(0.45), in: Capsule())
+                .background(LivoTheme.charcoal.opacity(0.85), in: Capsule())
                 .padding(4)
         }
         .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
@@ -541,16 +494,11 @@ struct VideoDriveView: View {
                 Text(step == .character ? "Start Performance" : "Next")
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold))
             }
-            .font(.system(size: 17, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 54)
-            .background(canAdvance ? Color.accentColor : Color.gray.opacity(0.4),
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .padding(.horizontal, 20)
-            .padding(.bottom, 10)
         }
+        .buttonStyle(LivoPrimaryButton())
         .disabled(!canAdvance)
+        .padding(.horizontal, 18)
+        .padding(.bottom, 10)
     }
 
     private var canAdvance: Bool {

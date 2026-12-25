@@ -11,9 +11,8 @@ import SwiftUI
 struct LivoIcon: View {
     var body: some View {
         ZStack {
-            // Background gradient: a diffuse deep indigo-to-purple blend
             LinearGradient(
-                colors: [Color(rgb: 0x6366F1), Color(rgb: 0xA855F7)],
+                colors: [Color(rgb: 0x2472F7), Color(rgb: 0x0E37AF)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )

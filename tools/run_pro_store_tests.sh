@@ -26,6 +26,7 @@ target.add_dependency(host)
   Animo3D/Features/Subscription/ProContentAccess.swift
   Animo3D/Features/Subscription/ProEntitlement.swift
   Animo3D/Features/Subscription/ProStore.swift
+  Animo3D/Shared/UI/SharedUI.swift
   Animo3D/Features/Subscription/PaywallView.swift
   tools/tests/ProStoreTests.swift
   tools/tests/PaywallTestSupport.swift

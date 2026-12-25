@@ -21,10 +21,12 @@ struct DanceCardView: View {
     /// Whether the card moves while it is on screen. The dance step turns this on; the home screen
     /// leaves it off, where a wall of moving cards would compete with the thing it is selling.
     var animated: Bool = false
+    var featured = false
 
     @State private var image: UIImage?
     @State private var frames: [UIImage] = []
     @State private var onScreen = false
+    @State private var previewUnavailable = false
 
     /// How long one frame of the loop is held. Derived from the renderer's own window so the two
     /// cannot drift: it drew `loopFrames` frames spanning `loopWindow` seconds, and this plays them
@@ -38,7 +40,11 @@ struct DanceCardView: View {
 
     var body: some View {
         ZStack {
-            CardBackdrop(style: style)
+            if featured {
+                CardBackdrop(style: style)
+            } else {
+                LivoTheme.silver
+            }
 
             if loops {
                 TimelineView(.periodic(from: .now, by: Self.interval)) { context in
@@ -60,9 +66,18 @@ struct DanceCardView: View {
                     .resizable()
                     .scaledToFit()
                     .transition(.opacity)
+            } else if previewUnavailable {
+                GeometryReader { geometry in
+                    let size = geometry.size
+                    Image(systemName: "figure.dance")
+                        .font(.system(size: min(size.width, size.height) * 0.40))
+                        .foregroundStyle(featured ? LivoTheme.navy : Color.secondary)
+                        .position(x: size.width / 2, y: size.height * 0.4)
+                }
+                .accessibilityHidden(true)
             } else {
                 ProgressView()
-                    .tint(.white)
+                    .tint(featured ? Color.white : Color.secondary)
                     .scaleEffect(1.1)
             }
         }
@@ -71,16 +86,25 @@ struct DanceCardView: View {
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
         .task(id: character + "|" + dance + "|\(style)|\(animated)") {
-            // Step 1: Render and display static 3D pose cover image first (one by one across cards)
+            previewUnavailable = false
+            frames = []
             if let m = ThumbRenderer.shared.memoryCached(character: character, dance: dance, style: style) {
                 image = m
             } else {
                 image = nil
-                frames = []
-                let img = await ThumbRenderer.shared.danceCard(character: character, dance: dance, style: style)
+                let cover = await ThumbRenderer.shared.danceCard(
+                    character: character,
+                    dance: dance,
+                    style: style
+                )
                 guard !Task.isCancelled else { return }
+                // A missing clip or model also prevents rendering every frame in the loop.
+                guard let cover else {
+                    previewUnavailable = true
+                    return
+                }
                 withAnimation(.easeInOut(duration: 0.25)) {
-                    image = img
+                    image = cover
                 }
             }
 

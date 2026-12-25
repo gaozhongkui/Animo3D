@@ -18,67 +18,67 @@ struct CharactersView: View {
 
     private var seg: AppRouter.CharactersSegment { router.charactersSegment }
 
-    // 专属流体悬浮舱蓝紫渐变
-    private var communityGradient: LinearGradient {
-        LinearGradient(colors: [Color(rgb: 0x6366F1), Color(rgb: 0xA855F7)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
     var body: some View {
         VStack(spacing: 0) {
-            // Refined Segmented Control
-            HStack(spacing: 0) {
+            HStack(spacing: 8) {
+                LivoMark()
+                Text("Characters")
+                    .font(.title.bold())
+                    .tracking(-0.8)
+                Spacer()
+            }
+            .frame(minHeight: 44)
+            .padding(.bottom, 12)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: 720)
+
+            HStack(spacing: 4) {
                 pickerItem(title: "My Characters", segment: .mine)
                 pickerItem(title: "Community", segment: .community)
             }
             .padding(4)
-            .background(Color(.secondarySystemFill), in: Capsule()) // 恢复系统级填充色
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 20)
-            .frame(maxWidth: 500)
+            .background(.primary.opacity(0.055), in: Capsule())
+            .padding(.horizontal, 18)
+            .padding(.bottom, 12)
+            .frame(maxWidth: 720)
 
             ZStack {
                 if seg == .mine {
                     MyCharactersView()
-                        .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity),
-                                              removal: .move(edge: .leading).combined(with: .opacity)))
                 } else {
                     DiscoverView()
-                        .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
-                                              removal: .move(edge: .trailing).combined(with: .opacity)))
                 }
             }
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: seg)
         }
-        // 还原回系统默认背景色（自适应亮色/暗色模式）
-        .background(Color(.systemBackground).ignoresSafeArea())
+        .background(LivoTheme.paper.ignoresSafeArea())
         .trackScreen("Characters")
     }
 
     private func pickerItem(title: LocalizedStringKey, segment: AppRouter.CharactersSegment) -> some View {
         let isOn = seg == segment
-        return Text(title)
-            .font(.system(size: 14, weight: isOn ? .bold : .medium))
-            .foregroundStyle(isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)) // 恢复自适应文字色
-            .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background {
-                if isOn {
-                    // 滑块保留高级感，但使用更轻量的阴影
-                    Capsule()
-                        .fill(Color(.systemBackground))
-                        .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
-                        .matchedGeometryEffect(id: "picker", in: animation)
-                }
+        return Button {
+            HapticManager.selection()
+            withAnimation(.easeInOut(duration: 0.22)) {
+                router.charactersSegment = segment
             }
-            .contentShape(Capsule())
-            .onTapGesture {
-                HapticManager.selection()
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-                    router.charactersSegment = segment
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isOn ? LivoTheme.ink : Color.secondary)
+                .padding(.horizontal, 5)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background {
+                    if isOn {
+                        Capsule()
+                            .fill(LivoTheme.surface)
+                            .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                            .matchedGeometryEffect(id: "picker", in: animation)
+                    }
                 }
-            }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -97,7 +97,7 @@ struct MyCharactersView: View {
     @State private var importing = false
     @State private var importError: String?
     @State private var pendingDelete: PickedCharacter?
-    private let cols = [GridItem(.adaptive(minimum: 160), spacing: 16)]
+    private let cols = [GridItem(.adaptive(minimum: 144), spacing: 14)]
 
 
     /// Characters the user brought in themselves - the only ones that can be deleted.
@@ -108,14 +108,13 @@ struct MyCharactersView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("3D Virtual Dancers")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary) // 恢复系统默认首选色，确保亮/暗模式清晰可见
+                        .font(.title3.bold())
+                        .foregroundStyle(.primary)
                     Spacer()
 
-                    // 导入按钮微调：保留彩色渐变，但针对系统背景优化呼吸感
                     Button {
                         HapticManager.light()
                         showImporter = true
@@ -126,21 +125,18 @@ struct MyCharactersView: View {
                             Image(systemName: "plus")
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(.white)
-                                .frame(width: 32, height: 32)
-                                .background(
-                                    LinearGradient(colors: [Color(rgb: 0x6366F1), Color(rgb: 0xA855F7)],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                                    in: Circle()
-                                )
+                                .frame(width: 40, height: 40)
+                                .background(LivoTheme.cobalt, in: Circle())
+                                .frame(width: 44, height: 44)
                         }
                     }
                     .disabled(importing)
                     .accessibilityLabel("Import a VRM model")
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 18)
 
                 LazyVGrid(columns: cols, spacing: 18) {
-                    ForEach(Array(remoteAssets.characters.enumerated()), id: \.element.id) { i, c in
+                    ForEach(remoteAssets.characters) { c in
                         Button {
                             HapticManager.light()
                             if pro.characterLocked(c.id, in: contentAccess) {
@@ -151,11 +147,9 @@ struct MyCharactersView: View {
                                 picked = PickedCharacter(id: c.id, name: c.name)
                             }
                         } label: {
-                            CharacterCard(
-                                name: c.name,
-                                characterKey: c.id,
-                                style: i,
-                                isLocked: pro.characterLocked(c.id, in: contentAccess)
+                            CharacterPortrait(
+                                character: c,
+                                locked: pro.characterLocked(c.id, in: contentAccess)
                             )
                         }
                         .buttonStyle(CardButtonStyle())
@@ -168,11 +162,11 @@ struct MyCharactersView: View {
                         }
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 18)
             }
             .padding(.top, 4)
             .padding(.bottom, 30)
-            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         // `.data`, not a VRM type: the system has no type registered for the extension, so

@@ -52,7 +52,7 @@ struct RootTabView: View {
         .onChange(of: router.tab) { _ in
             HapticManager.selection()
         }
-        .accentColor(.accentColor)
+        .tint(LivoTheme.accent)
     }
 }
 
@@ -88,7 +88,7 @@ struct DiscoverView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(LivoTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -109,7 +109,7 @@ struct DiscoverView: View {
                             Text(LocalizedStringKey(cat))
                                 .font(.system(size: 13, weight: selectedCategory == cat ? .bold : .medium))
                                 .padding(.horizontal, 16).padding(.vertical, 8)
-                                .background(selectedCategory == cat ? Color.accentColor : Color(.secondarySystemBackground), in: Capsule())
+                                .background(selectedCategory == cat ? LivoTheme.cobalt : LivoTheme.surface, in: Capsule())
                                 .foregroundStyle(selectedCategory == cat ? .white : .primary.opacity(0.7))
                                 // 44pt of height to aim at, while the capsule keeps its own size:
                                 // the chip itself is about 29pt tall, under the minimum target, and
@@ -152,7 +152,7 @@ struct DiscoverView: View {
                         .padding(.leading, 20).padding(.top, 10)
                 }
         }
-        .background(Color(.systemBackground).ignoresSafeArea())
+        .background(LivoTheme.paper.ignoresSafeArea())
     }
 }
 
@@ -245,7 +245,7 @@ struct ModelDetailView: View {
 
     var body: some View {
         ZStack {
-            Color(.systemBackground).ignoresSafeArea()
+            LivoTheme.paper.ignoresSafeArea()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -255,7 +255,7 @@ struct ModelDetailView: View {
                             ZStack {
                                 // The web view is transparent, so this placeholder covers the few
                                 // seconds the embed needs to load instead of flashing a blank box.
-                                Color(.secondarySystemBackground)
+                                LivoTheme.surface
                                 ProgressView()
                                 WebView(url: url)
                             }
@@ -278,7 +278,7 @@ struct ModelDetailView: View {
                             // A scaled-to-fill image reports its own oversized width, which used to
                             // stretch the whole page far wider than the screen. Kept as an overlay on a
                             // fixed-size container, it can no longer influence layout.
-                            Color(.secondarySystemBackground)
+                            LivoTheme.surface
                                 .frame(maxWidth: .infinity)
                                 .frame(height: previewHeight)
                                 .overlay {
@@ -326,7 +326,7 @@ struct ModelDetailView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer()
                                 Image(systemName: "checkmark.seal.fill")
-                                    .foregroundStyle(.blue)
+                                    .foregroundStyle(LivoTheme.accent)
                                     .font(.title2)
                                     .padding(.top, 4)
                             }
@@ -364,8 +364,8 @@ struct ModelDetailView: View {
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 60)
-                                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                .shadow(color: Color.accentColor.opacity(0.3), radius: 12, y: 6)
+                                .background(LivoTheme.cobalt, in: Capsule())
+                                .shadow(color: LivoTheme.cobalt.opacity(0.12), radius: 6, y: 3)
                             }
                             .disabled(arLoading)
                         }
@@ -478,7 +478,7 @@ struct DownloadOverlay: View {
                         Circle()
                             .trim(from: 0, to: max(0.01, fraction))
                             .stroke(
-                                LinearGradient(colors: [.blue, .purple], startPoint: .top, endPoint: .bottom),
+                                LinearGradient(colors: [LivoTheme.ice, LivoTheme.blue], startPoint: .top, endPoint: .bottom),
                                 style: StrokeStyle(lineWidth: 10, lineCap: .round)
                             )
                             .rotationEffect(.degrees(-90))
@@ -494,7 +494,7 @@ struct DownloadOverlay: View {
                         Circle()
                             .trim(from: 0, to: 0.22)
                             .stroke(
-                                LinearGradient(colors: [.blue, .purple], startPoint: .top, endPoint: .bottom),
+                                LinearGradient(colors: [LivoTheme.ice, LivoTheme.blue], startPoint: .top, endPoint: .bottom),
                                 style: StrokeStyle(lineWidth: 10, lineCap: .round)
                             )
                             .rotationEffect(.degrees(spin ? 360 : 0))

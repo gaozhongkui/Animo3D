@@ -94,7 +94,7 @@ struct DanceStudioView: View {
     var body: some View {
         ZStack {
             // Bottom background layer, always static, eliminates white flashes
-            Color(.systemBackground).ignoresSafeArea()
+            LivoTheme.paper.ignoresSafeArea()
 
             if step == .perform {
                 // Performance page: Fullscreen immersion, independent layout
@@ -149,6 +149,7 @@ struct DanceStudioView: View {
                 ExportingHUD(progress: recordingOutput.progress)
             }
         }
+        .tint(LivoTheme.accent)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)   // It ships its own unified back/close button
         .sheet(isPresented: $showShare) { if let url = shareURL { ShareSheet(items: [url]) } }
@@ -244,32 +245,13 @@ struct DanceStudioView: View {
     // MARK: Step header (progress)
     private var stepHeader: some View {
         let titles: [LocalizedStringKey] = ["Select Character", "Select Dance", "Select Music", "Start Performance"]
-        return VStack(spacing: 16) {
-            HStack(spacing: 20) {
-                circleButton(step == .character ? "xmark" : "chevron.left") { back() }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(titles[step.rawValue])
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                    Text(String(format: L("Step %lld of 4"), step.rawValue + 1))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                // Progress ring or minimalist progress bar
-                HStack(spacing: 4) {
-                    ForEach(0..<4) { i in
-                        Capsule()
-                            .fill(i <= step.rawValue ? Color.accentColor : Color.accentColor.opacity(0.2))
-                            .frame(width: i == step.rawValue ? 20 : 8, height: 4)
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-        .padding(.bottom, 8)
+        return CreationHeader(
+            title: titles[step.rawValue],
+            caption: String(format: L("Step %lld of 4"), step.rawValue + 1),
+            index: step.rawValue,
+            count: 4,
+            back: back
+        )
     }
 
     private func circleButton(_ system: String, action: @escaping () -> Void) -> some View {
@@ -290,67 +272,15 @@ struct DanceStudioView: View {
 
     // MARK: Step 1 - select character
     private var characterStep: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 16) {
-                ForEach(Array(remoteAssets.characters.enumerated()), id: \.element.id) { i, c in
-                    let isSelected = character == c.id
-                    VStack(alignment: .leading, spacing: 10) {
-                        ZStack(alignment: .bottomLeading) {
-                            // Selected the same way a dance card is - lifted and glowing in its own
-                            // stage colour - so the two steps of the same flow do not each have
-                            // their own idea of what "chosen" looks like.
-                            CharacterThumbView(characterKey: c.id, style: i)
-                                .aspectRatio(3.0/4.0, contentMode: .fill)
-                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                        .stroke(isSelected ? CardBackdrop.accent(for: i).opacity(0.95)
-                                                           : .white.opacity(0.12),
-                                                lineWidth: isSelected ? 2.5 : 0.5)
-                                )
-                                .shadow(color: isSelected ? CardBackdrop.accent(for: i).opacity(0.4)
-                                                          : .black.opacity(0.25),
-                                        radius: isSelected ? 15 : 8, x: 0, y: isSelected ? 8 : 4)
-                                .scaleEffect(isSelected ? 1.04 : 1)
-                                .animation(.spring(response: 0.32, dampingFraction: 0.7), value: isSelected)
-
-                            LinearGradient(colors: [.clear, .black.opacity(0.28)],
-                                           startPoint: .init(x: 0.5, y: 0.6), endPoint: .bottom)
-                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-
-                            if pro.characterLocked(c.id, in: contentAccess) {
-                                ProLockBadge()
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            }
-                            if isSelected {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(.white, Color.accentColor)
-                                    .font(.title2)
-                                    .padding(10)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                            }
-                        }
-
-                        Text(c.name)
-                            .font(.system(size: 15, weight: .bold))
-                            .padding(.horizontal, 4)
-                    }
-                    .onTapGesture {
-                        HapticManager.light()
-                        chooseCharacter(c.id)
-                    }
-                }
-            }
-            // Top padding is not decoration: a card's selection stroke, its shadow and (on the
-            // dance grid) its 1.03 scale all extend past its own bounds, and with the grid flush
-            // against the scroll view's top edge the first row had all three clipped off.
-            .padding(.horizontal).padding(.top, 12).padding(.bottom, 20)
-        }
+        CharacterSelectionGrid(
+            characters: remoteAssets.characters,
+            selection: character,
+            locked: { pro.characterLocked($0, in: contentAccess) },
+            select: chooseCharacter
+        )
     }
 
-    /// Who performs the live preview on the selected card: the chosen character, or the built-in
-    /// one before a choice has been made.
+
     private var previewCharacter: String {
         character.isEmpty ? BuiltInAssets.characterId : character
     }
@@ -404,7 +334,7 @@ struct DanceStudioView: View {
             .padding(.vertical, 7)
             .background(
                 Capsule()
-                    .fill(isSelected ? Color.accentColor : Color(.tertiarySystemFill))
+                    .fill(isSelected ? LivoTheme.cobalt : Color(.tertiarySystemFill))
             )
             .onTapGesture {
                 HapticManager.light()
@@ -423,51 +353,39 @@ struct DanceStudioView: View {
             }
 
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 14)], spacing: 16) {
                     ForEach(Array(displayedDances.enumerated()), id: \.element.id) { i, d in
                         let isSelected = dance == d.id
                         VStack(alignment: .leading, spacing: 10) {
                             ZStack(alignment: .bottomLeading) {
                                 Group {
                                     if isSelected && DeviceTier.allowsLiveDanceCards {
-                                        // The same aspect the static card carries, and for the same
-                                        // reason: `CardBackdrop` is a GeometryReader and `LiveDanceView`
-                                        // is a UIViewRepresentable, so neither offers an intrinsic
-                                        // height. Without this the selected cell collapsed to a sliver
-                                        // and the live dance read as "selection stopped the card".
-                                        CardBackdrop(style: i)
-                                            .overlay(LiveDanceView(character: previewCharacter, dance: d.id,
-                                                                   accent: CardBackdrop.accent(for: i)))
-                                            .aspectRatio(3.0/4.0, contentMode: .fill)
+                                        LivoTheme.silver
+                                            .overlay {
+                                                LiveDanceView(
+                                                    character: previewCharacter,
+                                                    dance: d.id,
+                                                    accent: CardBackdrop.accent(for: i)
+                                                )
+                                            }
+                                            .aspectRatio(3.0 / 4.0, contentMode: .fill)
                                     } else {
                                         DanceCardView(character: previewCharacter, dance: d.id, style: i,
                                                       animated: true)
                                             .aspectRatio(3.0/4.0, contentMode: .fill)
                                     }
                                 }
-                                .background(Color(.secondarySystemBackground))
-                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                        .stroke(isSelected ? CardBackdrop.accent(for: i).opacity(0.95)
-                                                           : .white.opacity(0.12),
-                                                lineWidth: isSelected ? 2.5 : 0.5)
-                                )
-                                // Selection reads as stage light, not as a form control: the card lifts
-                                // and glows, in its own accent rather than the system blue.
-                                .shadow(color: isSelected ? CardBackdrop.accent(for: i).opacity(0.4)
-                                                          : .black.opacity(0.25),
-                                        radius: isSelected ? 15 : 8, x: 0, y: isSelected ? 8 : 4)
-                                .scaleEffect(isSelected ? 1.04 : 1)
-                                .animation(.spring(response: 0.32, dampingFraction: 0.7), value: isSelected)
-
-                                // Light, and low: `CardBackdrop` already ends in a darkened floor, so
-                                // this only has to cover the live preview, which brings its own
-                                // lighting. Heavier than this and it crushed the render's lower half
-                                // twice over - once in the backdrop, once here.
-                                LinearGradient(colors: [.clear, .black.opacity(0.32)],
-                                               startPoint: .init(x: 0.5, y: 0.55), endPoint: .bottom)
-                                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [.clear, .black.opacity(0.82)],
+                                                startPoint: UnitPoint(x: 0.5, y: 0.55),
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                }
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     // Two lines: "Booty Hip Hop Dance" and "Dancing Maraschino Step" do
@@ -488,6 +406,20 @@ struct DanceStudioView: View {
                                         .padding(12)
                                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                                 }
+                            }
+                        }
+                        .overlay {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .strokeBorder(LivoTheme.accent, lineWidth: 3)
+                            }
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if isSelected {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(.white, LivoTheme.cobalt)
+                                    .padding(9)
                             }
                         }
                         .onTapGesture {
@@ -528,7 +460,7 @@ struct DanceStudioView: View {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
                             .accessibilityLabel(Text("Loading…"))
                     } else {
-                        musicRowLabel(title: "Import from File", system: "plus.circle.fill", selected: false, tint: .accentColor)
+                        musicRowLabel(title: "Import from File", system: "plus.circle.fill", selected: false, tint: LivoTheme.accent)
                     }
                 }
                 .buttonStyle(.plain)
@@ -561,20 +493,20 @@ struct DanceStudioView: View {
         }
     }
     private func sectionLabel(_ s: LocalizedStringKey) -> some View {
-        Text(s).font(.caption).foregroundStyle(.secondary)
+        Text(s).font(.headline).foregroundStyle(.primary)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6).padding(.leading, 4)
     }
     private func musicRow(title: LocalizedStringKey, system: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { musicRowLabel(title: title, system: system, selected: selected, tint: .accentColor) }
+        Button(action: action) { musicRowLabel(title: title, system: system, selected: selected, tint: LivoTheme.accent) }
             .buttonStyle(.plain)
     }
     private func musicRowLabel(title: LocalizedStringKey, system: String, selected: Bool, tint: Color) -> some View {
         HStack(spacing: 16) {
             Image(systemName: system)
                 .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(selected ? .white : tint)
+                .foregroundStyle(selected ? .white : LivoTheme.ink)
                 .frame(width: 44, height: 44)
-                .background(selected ? tint : Color(.systemGray6))
+                .background(selected ? LivoTheme.cobalt : LivoTheme.paper)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             Text(title)
@@ -590,8 +522,8 @@ struct DanceStudioView: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(selected ? tint.opacity(0.08) : Color.clear)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(selected ? tint.opacity(0.035) : Color.clear)
+        .background(LivoTheme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -659,7 +591,7 @@ struct DanceStudioView: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(.black.opacity(0.55)))
+                        .background(Capsule().fill(LivoTheme.charcoal.opacity(0.85)))
                         .padding(.horizontal, 32)
                         .padding(.bottom, 190)
                 }
@@ -676,7 +608,7 @@ struct DanceStudioView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(.black.opacity(0.55)))
+                        .background(Capsule().fill(LivoTheme.charcoal.opacity(0.85)))
                         .padding(.bottom, 190)
                 }
                 .transition(.opacity)
@@ -959,7 +891,8 @@ struct DanceStudioView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+            .foregroundStyle(LivoTheme.accent)
+            .background(LivoTheme.surface, in: Capsule())
             .accessibilityIdentifier("studio.generateVideo")
             DanceMovieFormatMenu(selection: $movieFormat)
         }
@@ -1005,22 +938,10 @@ struct DanceStudioView: View {
                         .font(.system(size: 14, weight: .bold))
                 }
             }
-            .font(.system(size: 17, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .background {
-                if nextEnabled {
-                    LinearGradient(colors: [Color.accentColor, Color.accentColor.opacity(0.8)], startPoint: .leading, endPoint: .trailing)
-                } else {
-                    Color(.systemGray4)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: nextEnabled ? Color.accentColor.opacity(0.3) : .clear, radius: 10, y: 5)
         }
+        .buttonStyle(LivoPrimaryButton())
         .disabled(!nextEnabled)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 18)
         .padding(.bottom, 10)
     }
 

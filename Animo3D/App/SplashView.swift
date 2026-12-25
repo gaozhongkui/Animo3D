@@ -77,15 +77,12 @@ struct SplashView: View {
 
     private var dynamicGround: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.09, green: 0.06, blue: 0.20),
-                                    Color(red: 0.03, green: 0.02, blue: 0.07)],
-                           startPoint: .top, endPoint: .bottom)
-
-            Circle().fill(BrandLoading.cyan.opacity(0.18))
+            LivoTheme.stage
+            Circle().fill(BrandLoading.light.opacity(0.18))
                 .frame(width: 320, height: 320).blur(radius: 90)
                 .offset(x: -90 + bgOffset.width, y: -170 + bgOffset.height)
 
-            Circle().fill(BrandLoading.pink.opacity(0.16))
+            Circle().fill(BrandLoading.glow.opacity(0.16))
                 .frame(width: 300, height: 300).blur(radius: 90)
                 .offset(x: 110 - bgOffset.width, y: 150 - bgOffset.height)
         }
@@ -95,20 +92,15 @@ struct SplashView: View {
     private var mark: some View {
         ZStack {
             Circle()
-                .fill(LinearGradient(colors: [BrandLoading.cyan, .purple],
+                .fill(LinearGradient(colors: [BrandLoading.light, BrandLoading.glow],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 150, height: 150)
                 .blur(radius: 34)
                 .opacity(0.55)
 
-            Image(systemName: "sparkles")
-                .font(.system(size: 74, weight: .bold))
-                .foregroundStyle(
-                    LinearGradient(colors: [.white, Color(red: 0.75, green: 0.88, blue: 1.0)],
-                                   startPoint: .top, endPoint: .bottom)
-                )
-                .scaleEffect(logoPulse ? 1.05 : 1.0) // 呼吸缩放
-                .opacity(logoPulse ? 1.0 : 0.85)    // 呼吸透明度
+            LivoMark()
+                .scaleEffect(logoPulse ? 3.1 : 2.9)
+                .opacity(logoPulse ? 1.0 : 0.85)
         }
         .scaleEffect(logoIn ? 1 : 0.7)
         .opacity(logoIn ? 1 : 0)
@@ -116,8 +108,8 @@ struct SplashView: View {
 
     private var wordmark: some View {
         Text("Livo 3D")
-            .font(.system(size: 44, weight: .black, design: .rounded))
-            .tracking(1)
+            .font(.system(size: 44, weight: .black).italic())
+            .tracking(-1.5)
             .foregroundStyle(.white)
             .offset(y: titleIn ? 0 : 10)
             .opacity(titleIn ? 1 : 0)

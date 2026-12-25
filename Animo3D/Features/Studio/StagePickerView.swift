@@ -85,6 +85,8 @@ struct StagePickerView: View {
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
             }
+            .background(LivoTheme.paper.ignoresSafeArea())
+            .tint(LivoTheme.accent)
             .navigationTitle("Scene")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -182,7 +184,7 @@ struct StagePickerView: View {
                 // allows, ate the 12pt gutter, and met the card beside them in the middle. An
                 // overlay is not part of its parent's layout, so nothing it does can push the cell
                 // out of its column again.
-                Color(.secondarySystemBackground)
+                LivoTheme.surface
                     .frame(height: 104)
                     .frame(maxWidth: .infinity)
                     .overlay {
@@ -199,7 +201,7 @@ struct StagePickerView: View {
                 // width was cut away and what was left read as a frayed edge rather than a border.
                 .overlay {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(picked ? Color.accentColor : Color.primary.opacity(0.08),
+                        .strokeBorder(picked ? LivoTheme.accent : Color.primary.opacity(0.08),
                                       lineWidth: picked ? 3 : 0.5)
                 }
                 .overlay(alignment: .topTrailing) {
@@ -215,7 +217,7 @@ struct StagePickerView: View {
                             .font(.system(size: 11, weight: .heavy))
                             .foregroundStyle(.white)
                             .frame(width: 24, height: 24)
-                            .background(Color.accentColor, in: Circle())
+                            .background(LivoTheme.cobalt, in: Circle())
                             .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.5))
                             .padding(8)
                     } else if let badge {
@@ -233,7 +235,7 @@ struct StagePickerView: View {
 
                 name
                     .font(.subheadline.weight(picked ? .semibold : .regular))
-                    .foregroundStyle(picked ? Color.accentColor : Color.primary)
+                    .foregroundStyle(picked ? LivoTheme.accent : Color.primary)
                     .lineLimit(1)
                     .padding(.horizontal, 2)
             }

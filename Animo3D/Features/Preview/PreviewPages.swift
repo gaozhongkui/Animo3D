@@ -3,14 +3,14 @@
 //  Animo3D
 //
 //  Enlarged preview pages: characters can be rotated and zoomed, dances play full screen in real time, and either can be projected into AR with one tap.
-//  Entered from the card's top-right "expand" button.
+//  Entered from the card's "expand" button.
 //
 
 import SwiftUI
 import SceneKit
 import Combine
 
-/// The "expand" button in the card's top-right corner.
+/// The "expand" button in the card's corner.
 struct ZoomButton: View {
     var action: () -> Void
     var body: some View {
@@ -18,8 +18,10 @@ struct ZoomButton: View {
             Image(systemName: "arrow.up.left.and.arrow.down.right")
                 .font(.caption.weight(.bold)).foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .background(.black.opacity(0.45), in: Circle())
+                .background(LivoTheme.charcoal.opacity(0.85), in: Circle())
                 .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 0.5))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -54,7 +56,6 @@ struct SceneOrbitView: UIViewRepresentable {
 /// Shared shell for the preview pages: 3D/AR switch + close + title.
 private struct PreviewShell: View {
     let name: String
-    let style: Int
     let character: String
     let dance: String?
     @Environment(\.dismiss) private var dismiss
@@ -75,7 +76,7 @@ private struct PreviewShell: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            CardBackdrop(style: style).ignoresSafeArea()   // Reuse the card's decorative background
+            LivoTheme.silver.ignoresSafeArea()
 
             Group {
                 if !canPreview {
@@ -103,10 +104,21 @@ private struct PreviewShell: View {
 
             VStack {
                 Spacer()
-                Text(name).font(.title3.weight(.semibold)).foregroundStyle(.white)
-                Text(arMode ? "Move your device to find a surface" : "Drag to rotate · pinch to zoom")
-                    .font(.caption).foregroundStyle(.white.opacity(0.7))
-                    .padding(.bottom, 30)
+                VStack(spacing: 6) {
+                    Text(name)
+                        .font(.title3.bold())
+                        .foregroundStyle(.white)
+                    Text(arMode ? "Move your device to find a surface" : "Drag to rotate · pinch to zoom")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.white)
+                }
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
+                .background(LivoTheme.charcoal.opacity(0.82), in: RoundedRectangle(cornerRadius: 22))
+                .padding(.horizontal, 18)
+                .padding(.bottom, 24)
+                .allowsHitTesting(false)
             }
             .frame(maxWidth: 500)
             .frame(maxWidth: .infinity)
@@ -116,7 +128,8 @@ private struct PreviewShell: View {
                 VStack(spacing: 16) {
                     ProLockBadge()
                     Button("Choose your Pro plan") { showPaywall = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(LivoPrimaryButton())
+                        .frame(maxWidth: 280)
                 }
             } else if let failure = stage.loadFailure {
                 AssetLoadingFailureView(
@@ -156,9 +169,8 @@ private struct PreviewShell: View {
 struct CharacterPreviewPage: View {
     let key: String
     let name: String
-    var style: Int = 0
     var body: some View {
-        PreviewShell(name: name, style: style, character: key, dance: nil)
+        PreviewShell(name: name, character: key, dance: nil)
     }
 }
 
@@ -166,12 +178,13 @@ struct CharacterPreviewPage: View {
 struct DancePreviewPage: View {
     let dance: String
     let name: String
-    var style: Int = 0
     /// Who performs it. Defaults to the built-in character, which needs no download.
     var character: String = ""
     var body: some View {
-        PreviewShell(name: name, style: style,
-                     character: character.isEmpty ? BuiltInAssets.characterId : character,
-                     dance: dance)
+        PreviewShell(
+            name: name,
+            character: character.isEmpty ? BuiltInAssets.characterId : character,
+            dance: dance
+        )
     }
 }

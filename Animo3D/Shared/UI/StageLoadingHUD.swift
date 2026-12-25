@@ -68,7 +68,7 @@ struct StageLoadingHUD: View {
     private var mark: some View {
         ZStack {
             Circle()
-                .fill(LinearGradient(colors: [BrandLoading.cyan, .purple],
+                .fill(LinearGradient(colors: [BrandLoading.light, BrandLoading.glow],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 128, height: 128)
                 .blur(radius: 30)
@@ -79,7 +79,7 @@ struct StageLoadingHUD: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 44, weight: .bold))
                 .foregroundStyle(
-                    LinearGradient(colors: [.white, Color(red: 0.78, green: 0.90, blue: 1.0)],
+                    LinearGradient(colors: [.white, LivoTheme.ice],
                                    startPoint: .top, endPoint: .bottom)
                 )
         }
@@ -93,7 +93,7 @@ struct StageLoadingHUD: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.14))
                     Capsule()
-                        .fill(LinearGradient(colors: [BrandLoading.cyan, BrandLoading.pink],
+                        .fill(LinearGradient(colors: [BrandLoading.light, BrandLoading.glow],
                                              startPoint: .leading, endPoint: .trailing))
                         .frame(width: max(4, geo.size.width * p))
                         .animation(.easeOut(duration: 0.25), value: p)

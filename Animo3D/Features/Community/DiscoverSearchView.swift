@@ -29,8 +29,8 @@ struct DiscoverSearchView: View {
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(LivoTheme.accent)
                     TextField("Search 3D Inspiration", text: $query)
                         .font(.system(size: 15))
                         .textInputAutocapitalization(.never)
@@ -48,7 +48,7 @@ struct DiscoverSearchView: View {
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
-                .background(Color(.secondarySystemBackground),
+                .background(LivoTheme.surface,
                             in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                 Button("Cancel") { dismiss() }
@@ -87,7 +87,7 @@ struct DiscoverSearchView: View {
                 }
             }
         }
-        .background(Color(.systemBackground).ignoresSafeArea())
+        .background(LivoTheme.paper.ignoresSafeArea())
         .fullScreenCover(item: $selectedModel) { model in
             ModelDetailView(model: model)
                 .overlay(alignment: .topLeading) {

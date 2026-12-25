@@ -11,8 +11,8 @@ struct PaywallView: View {
     @State private var hasCheckedEntitlements = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let accent = Color(rgb: 0x7555E8)
-    private let stageColor = Color(rgb: 0x201335)
+    private let accent = LivoTheme.accent
+    private let stageColor = LivoTheme.charcoal
     private let benefits: [(icon: String, title: LocalizedStringKey)] = [
         ("person.2.fill", "All Characters & Dances"),
         ("video.fill", "No Watermark"),
@@ -21,13 +21,6 @@ struct PaywallView: View {
 
     private var selectedProduct: Product? { store.product(for: selectedTier) }
     private var isBusy: Bool { store.purchasingID != nil || store.isRestoring }
-    private var brandGradient: LinearGradient {
-        LinearGradient(
-            colors: [accent, Color(rgb: 0xA16AF0)],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -38,7 +31,7 @@ struct PaywallView: View {
                     phoneLayout(size: geometry.size)
                 }
             }
-            .background(Color(.systemBackground).ignoresSafeArea())
+            .background(LivoTheme.paper.ignoresSafeArea())
         }
         .tint(accent)
         .onAppear { Track.log(.paywallShown, ["source": source]) }
@@ -96,7 +89,7 @@ struct PaywallView: View {
                     .padding(.bottom, 8)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
-                    .background(Color(.systemBackground))
+                    .background(LivoTheme.paper)
             }
         }
     }
@@ -137,7 +130,7 @@ struct PaywallView: View {
                     if !short {
                         Text("Bring your characters to life.")
                             .font(.title3)
-                            .foregroundStyle(Color(rgb: 0xD4C4EB))
+                            .foregroundStyle(Color.white)
                     }
                 }
                 showcase(height: short ? 120 : min(460, size.width * 0.36))
@@ -172,8 +165,7 @@ struct PaywallView: View {
 
     private func brandMark(onDark: Bool) -> some View {
         HStack(spacing: 9) {
-            Text("Livo 3D")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
+            LivoWordmark()
                 .foregroundStyle(onDark ? .white : .primary)
             Text("PRO")
                 .font(.system(size: 10, weight: .heavy))
@@ -181,7 +173,7 @@ struct PaywallView: View {
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
                 .foregroundStyle(onDark ? stageColor : .white)
-                .background(onDark ? AnyShapeStyle(Color(rgb: 0xE6D7FF)) : AnyShapeStyle(brandGradient))
+                .background(onDark ? Color.white : stageColor)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
         }
     }
@@ -189,8 +181,8 @@ struct PaywallView: View {
     private var closeButton: some View {
         Button(action: onClose) {
             Image(systemName: "xmark")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.primary)
                 .frame(width: 30, height: 30)
                 .background(Color(.tertiarySystemFill), in: Circle())
                 .frame(width: 44, height: 44)
@@ -204,15 +196,15 @@ struct PaywallView: View {
             let cardHeight = min(height * 0.88, geometry.size.width * 0.66)
             let cardWidth = cardHeight * 0.69
             ZStack {
-                stageColor
-                Ellipse()
-                    .stroke(Color(rgb: 0xBDA2E8).opacity(0.18), lineWidth: 1)
-                    .frame(width: geometry.size.width * 0.9, height: height * 0.28)
-                    .offset(y: height * 0.36)
+                LinearGradient(
+                    colors: [stageColor, Color(white: 0.26)],
+                    startPoint: .bottomLeading,
+                    endPoint: .topTrailing
+                )
                 artworkCard(
                     image: "ProDanceFreestyle",
                     title: "FREESTYLE",
-                    background: Color(rgb: 0xE9DDF9),
+                    background: Color(white: 0.96),
                     width: cardWidth,
                     height: cardHeight
                 )
@@ -221,7 +213,7 @@ struct PaywallView: View {
                 artworkCard(
                     image: "ProDanceHipHop",
                     title: "HIP HOP",
-                    background: Color(rgb: 0xF6BCA6),
+                    background: Color(red: 0.875, green: 0.89, blue: 0.93),
                     width: cardWidth,
                     height: cardHeight
                 )
@@ -229,15 +221,15 @@ struct PaywallView: View {
                 .offset(x: cardWidth * 0.47, y: -height * 0.015)
                 Image(systemName: "sparkle")
                     .font(.system(size: height < 200 ? 20 : 32, weight: .light))
-                    .foregroundStyle(Color(rgb: 0xE1C5FF))
+                    .foregroundStyle(Color.white)
                     .offset(x: -geometry.size.width * 0.36, y: -height * 0.28)
                 Image(systemName: "sparkle")
                     .font(.system(size: 14, weight: .light))
-                    .foregroundStyle(Color(rgb: 0xF4D3A3))
+                    .foregroundStyle(.white.opacity(0.7))
                     .offset(x: geometry.size.width * 0.37, y: height * 0.23)
             }
             .frame(width: geometry.size.width, height: height)
-            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: min(24, height * 0.2)))
         }
         .frame(height: height)
     }
@@ -300,9 +292,9 @@ struct PaywallView: View {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: benefits[index].icon)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(accent)
+                        .foregroundStyle(LivoTheme.ink)
                         .frame(width: compact ? 24 : 28, height: compact ? 24 : 28)
-                        .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+                        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
                     Text(benefits[index].title)
                         .font(compact ? .footnote.weight(.medium) : .subheadline.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
@@ -350,7 +342,7 @@ struct PaywallView: View {
             .frame(minHeight: compact ? 64 : 76)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                selected ? accent.opacity(0.07) : Color(.secondarySystemGroupedBackground),
+                selected ? accent.opacity(0.07) : LivoTheme.surface,
                 in: RoundedRectangle(cornerRadius: 16)
             )
             .overlay {
@@ -489,14 +481,14 @@ struct PaywallView: View {
             .background(
                 store.isPro
                     ? AnyShapeStyle(Color(.tertiarySystemFill))
-                    : AnyShapeStyle(brandGradient)
+                    : AnyShapeStyle(LivoTheme.cobalt)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .clipShape(Capsule())
             .overlay {
-                RoundedRectangle(cornerRadius: 18)
+                Capsule()
                     .strokeBorder(.white.opacity(store.isPro ? 0 : 0.2), lineWidth: 1)
             }
-            .shadow(color: accent.opacity(store.isPro ? 0 : 0.24), radius: 14, x: 0, y: 7)
+            .shadow(color: accent.opacity(store.isPro ? 0 : 0.10), radius: 14, x: 0, y: 7)
         }
         .disabled(store.isPro || !hasCheckedEntitlements || store.isRefreshingEntitlements
                   || selectedProduct == nil || isBusy)

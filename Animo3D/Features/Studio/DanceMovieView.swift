@@ -46,7 +46,7 @@ struct DanceMovieView: View {
                 height: geometry.size.height + insets.top + insets.bottom
             )
             ZStack {
-                BrandLoading.ground
+                LivoTheme.paper.ignoresSafeArea()
                 if let work = output.finished {
                     WorkDetailView(url: work.url, justSaved: true) { dismiss() }
                         .id(work.id)
@@ -94,7 +94,8 @@ struct DanceMovieView: View {
             .accessibilityIdentifier("movie.regenerate")
         }
         .padding(.horizontal, 14)
-        .background(.regularMaterial, in: Capsule())
+        .foregroundStyle(Color.white)
+        .background(LivoTheme.charcoal.opacity(0.9), in: Capsule())
         .padding(.leading, 70)
         .padding(.trailing, 16)
         .padding(.top, 8)
@@ -102,9 +103,11 @@ struct DanceMovieView: View {
 
     private func progressPanel(viewport: CGSize) -> some View {
         VStack(spacing: 20) {
-            Image(systemName: "film.stack")
-                .font(.system(size: 42))
-                .foregroundStyle(BrandLoading.cyan)
+            Image("ProDanceFreestyle")
+                .resizable()
+                .scaledToFit()
+                .frame(height: min(170, viewport.height * 0.24))
+                .accessibilityHidden(true)
             if output.isProcessing {
                 Text("Mixing music & exporting…")
                 ProgressView(value: output.progress)
@@ -130,10 +133,13 @@ struct DanceMovieView: View {
             }
         }
         .font(.headline)
-        .foregroundStyle(.white)
-        .tint(.white)
-        .frame(maxWidth: 320)
+        .foregroundStyle(LivoTheme.ink)
+        .tint(LivoTheme.accent)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 288)
         .padding(24)
+        .background(LivoTheme.surface, in: RoundedRectangle(cornerRadius: 26))
+        .padding(.horizontal, 18)
     }
 
     private func cancelRender() {

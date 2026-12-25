@@ -132,6 +132,17 @@ final class ThumbRenderer {
         return "dance_\(who)__\(dance)__s\(((style % 5) + 5) % 5)"
     }
 
+    /// Portraits are loose bundle resources. Decode off the main thread and reuse across grids.
+    func portrait(_ id: String) async -> UIImage? {
+        let name = "portrait_\(id)"
+        let key = name as NSString
+        if let cached = mem.object(forKey: key) { return cached }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+              let image = await decode(url) else { return nil }
+        mem.setObject(image, forKey: key)
+        return image
+    }
+
     /// Character card (static rest pose).
     func characterImage(_ key: String) async -> UIImage? {
         let ck = "char_\(key)"

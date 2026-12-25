@@ -1,123 +1,148 @@
-//
-//  CharacterThumb.swift
-//  Animo3D
-//
-//  Character 3D thumbnail. The actual rendering and caching live in ThumbRenderer (globally serial + three-tier cache).
-//
-//  The tile is the dance card's stage, in one of the same five keys - see `CardBackdrop`. It used
-//  to be its own thing: a system `tint` at 0.25 over `secondarySystemBackground`, which in light
-//  mode is a pale card. Three things went wrong with that. Next to the dance grid, which is a dark
-//  lit stage, the character grid read as a different app. A character rendered on transparent black
-//  sat on pale mint as a cut-out with nothing under its feet - the exact fault the dance cards were
-//  rebuilt to fix. And white-on-`ultraThinMaterial` "DANCE" over a pale pink card is white on
-//  near-white, which is why the badge kept being restyled and kept being illegible.
-//
-
 import SwiftUI
 
-/// Character thumbnail view: prefers the cache, and renders in the background when there is no hit.
-struct CharacterThumbView: View {
-    let characterKey: String
-    /// Which of `CardBackdrop`'s keys this tile is lit in. The caller passes its index in the grid,
-    /// so a screenful cycles through the five the same way the dance grid does.
-    var style: Int = 0
-    @State private var image: UIImage?
-    @State private var failed = false
+struct CharacterPortrait: View {
+    let character: CharacterItem
+    var featuredStyle: Int? = nil
+    var compact = false
+    let locked: Bool
+    var selected = false
 
-    private var accent: Color { CardBackdrop.accent(for: style) }
+    @State private var portraitImage: UIImage?
+    @State private var image: UIImage?
+    @State private var unavailable = false
+
+    private var backdrop: LinearGradient {
+        guard let style = featuredStyle else { return LivoTheme.silver }
+        let palette: [Color]
+        switch style % 4 {
+        case 0: palette = [Color(rgb: 0xE2ECFF), Color(rgb: 0x96B2FE)]
+        case 1: palette = [Color(rgb: 0xCAF1FF), Color(rgb: 0x66BDD9)]
+        case 2: palette = [Color(rgb: 0xE2E2FF), Color(rgb: 0x9DABF2)]
+        default: palette = [Color(rgb: 0xD0E9FF), Color(rgb: 0x87BDF4)]
+        }
+        return LinearGradient(colors: palette, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
 
     var body: some View {
-        ZStack {
-            CardBackdrop(style: style)
+        VStack(alignment: compact ? .center : .leading, spacing: compact ? 4 : 7) {
+            backdrop
+                .aspectRatio(compact ? 1 : 1.04, contentMode: .fit)
+                .frame(maxWidth: compact ? 54 : .infinity)
+                .overlay { portrait }
+                .clipShape(RoundedRectangle(cornerRadius: compact ? 27 : 17, style: .continuous))
+                .overlay {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 17, style: .continuous)
+                            .strokeBorder(LivoTheme.cobalt, lineWidth: 3)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.white, LivoTheme.cobalt)
+                            .padding(9)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if locked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: compact ? 9 : 11))
+                            .frame(width: compact ? 18 : 24, height: compact ? 18 : 24)
+                            .foregroundStyle(featuredStyle == nil ? LivoTheme.charcoal : .white)
+                            .background(
+                                featuredStyle == nil ? .white.opacity(0.9) : .black.opacity(0.56),
+                                in: Circle()
+                            )
+                            .padding(compact ? 0 : 6)
+                            .accessibilityLabel("Requires Pro")
+                    }
+                }
+            Text(verbatim: character.name)
+                .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .multilineTextAlignment(compact ? .center : .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
+        .contentShape(Rectangle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .task(id: character.id) {
+            image = nil
+            unavailable = false
+            let portrait = await ThumbRenderer.shared.portrait(character.id)
+            guard !Task.isCancelled else { return }
+            portraitImage = portrait
+            guard portrait == nil else { return }
+            let thumbnail = await ThumbRenderer.shared.characterImage(character.id)
+            guard !Task.isCancelled else { return }
+            image = thumbnail
+            unavailable = thumbnail == nil
+        }
+    }
 
-            if let image {
+    @ViewBuilder private var portrait: some View {
+        if let portraitImage {
+            Image(uiImage: portraitImage)
+                .resizable()
+                .scaledToFill()
+                .accessibilityHidden(true)
+        } else if let image {
+            GeometryReader { geometry in
+                // Catalog portraits are centered full-body poses with padding above the head.
+                let width = geometry.size.width
+                let photoWidth = width * (character.thumb == nil ? 1.25 : 3.2)
+                let photoHeight = photoWidth * image.size.height / image.size.width
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFit()
-                    .padding(10)
-            } else if failed {
-                // Never spin forever: a missing asset has to read as "unavailable", not "still loading".
-                Image(systemName: "person.crop.square.badge.questionmark")
-                    .font(.system(size: 28, weight: .light))
-                    .foregroundStyle(.white.opacity(0.55))
-            } else {
-                ProgressView().tint(.white)
+                    .frame(width: photoWidth, height: photoHeight)
+                    .position(x: width / 2, y: character.thumb == nil ? width * 0.75 : photoHeight * 0.33)
             }
-        }
-        .task(id: characterKey) {
-            if let m = ThumbRenderer.shared.memoryCached(character: characterKey) {
-                image = m; failed = false; return
-            }
-            image = nil
-            failed = false
-            let img = await ThumbRenderer.shared.characterImage(characterKey)
-            guard !Task.isCancelled else { return }
-            image = img
-            failed = (img == nil)
+            .accessibilityHidden(true)
+        } else if unavailable {
+            Image(systemName: "person.crop.circle.badge.questionmark")
+                .font(.title2)
+        } else {
+            ProgressView()
         }
     }
 }
 
-/// The character tile, shared by the Characters grid and Home's "Featured Dancers" grid.
-///
-/// Home used to draw its own: a 32pt radius against the 20pt used everywhere else, a fixed 180pt
-/// height that made the tile a different shape on every screen width, and a white "DANCE" pill on
-/// bare `.ultraThinMaterial` - which, over these light thumbnails, was white on near-white. One
-/// card, one shape, one scrim.
-struct CharacterCard: View {
-    let name: String
-    let characterKey: String
-    /// See `CharacterThumbView.style`.
-    var style: Int = 0
-    var isLocked = false
-
-    private var accent: Color { CardBackdrop.accent(for: style) }
+struct CharacterSelectionGrid: View {
+    let characters: [CharacterItem]
+    let selection: String
+    let locked: (String) -> Bool
+    let select: (String) -> Void
+    var preview: ((CharacterItem) -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ZStack(alignment: .bottomLeading) {
-                CharacterThumbView(characterKey: characterKey, style: style)
-                    .aspectRatio(3.0 / 4.0, contentMode: .fill)
-
-                // Light, and low: the backdrop already ends in a darkened floor, so this is only
-                // insurance for a render whose feet happen to fall where the badge sits.
-                LinearGradient(colors: [.clear, .black.opacity(0.28)],
-                               startPoint: .init(x: 0.5, y: 0.6), endPoint: .bottom)
-
-                // The badge is the card's one piece of colour that is not light: a solid accent
-                // disc against the dark floor, rather than a pale pill hoping to be seen.
-                HStack(spacing: 6) {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.black.opacity(0.85))
-                        .frame(width: 20, height: 20)
-                        .background(accent, in: Circle())
-                        .shadow(color: accent.opacity(0.5), radius: 5, y: 2)
-
-                    Text("DANCE")
-                        .font(.system(size: 11, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                        .tracking(1)
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 14)], spacing: 18) {
+                ForEach(characters) { character in
+                    Button {
+                        HapticManager.light()
+                        select(character.id)
+                    } label: {
+                        CharacterPortrait(
+                            character: character,
+                            locked: locked(character.id),
+                            selected: selection == character.id
+                        )
+                    }
+                    .buttonStyle(CardButtonStyle())
+                    .overlay(alignment: .bottomTrailing) {
+                        if let preview {
+                            ZoomButton { preview(character) }
+                                .padding(.trailing, 8)
+                                .padding(.bottom, 34)
+                        }
+                    }
                 }
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(.black.opacity(0.32), in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.5))
-                .padding(12)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(alignment: .topLeading) {
-                if isLocked { ProLockBadge().padding(12) }
-            }
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(.white.opacity(0.12), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
-
-            Text(name)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .padding(.horizontal, 4)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
         }
+        .clipped()
     }
 }

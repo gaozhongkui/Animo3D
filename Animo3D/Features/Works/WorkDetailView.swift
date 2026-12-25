@@ -39,20 +39,27 @@ struct WorkDetailView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .foregroundStyle(LivoTheme.charcoal)
+                    .background(Color.white, in: Capsule())
                     .padding(.top, 72)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
 
             VStack {
                 Spacer()
-                HStack(spacing: UIDevice.current.userInterfaceIdiom == .pad ? 60 : 30) {
+                HStack(spacing: 8) {
                     shareButton
                     gifButton
-                    actionButton("trash", "Delete", tint: .red) { showDeleteConfirm = true }
+                    actionButton("trash", "Delete", tint: Color(red: 1, green: 0.61, blue: 0.53)) { showDeleteConfirm = true }
                 }
-                .padding(.bottom, 36)
-                .frame(maxWidth: .infinity)
+                .padding(6)
+                .background(LivoTheme.charcoal.opacity(0.9), in: RoundedRectangle(cornerRadius: 24))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.16))
+                }
+                .frame(maxWidth: 350)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 28)
             }
         }
         .onAppear {
@@ -108,9 +115,9 @@ struct WorkDetailView: View {
                 Text(model.preparingGIF ? "\(Int(model.gifProgress * 100))%" : "GIF")
                     .font(.caption)
             }
-            .foregroundStyle(.white)
-            .frame(width: 64, height: 60)
-            .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14))
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .contentShape(Rectangle())
         }
         .disabled(model.preparingShare)
         .accessibilityLabel(model.preparingGIF ? Text("Cancel GIF export") : Text(verbatim: "GIF"))
@@ -119,7 +126,7 @@ struct WorkDetailView: View {
     private func actionButton(
         _ icon: String,
         _ title: LocalizedStringKey,
-        tint: Color = .white,
+        tint: Color = Color.white,
         busy: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
@@ -133,8 +140,8 @@ struct WorkDetailView: View {
                 Text(title).font(.caption)
             }
             .foregroundStyle(tint)
-            .frame(width: 64, height: 60)
-            .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14))
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .contentShape(Rectangle())
         }
     }
 }

@@ -32,7 +32,7 @@ final class DiscoverViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         // Use the standard system background color so it blends with the navigation bar
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = LivoTheme.paperColor
         setupCollectionView()
         setupActivityIndicator()
         setupBottomLoader()
@@ -297,9 +297,9 @@ final class ModelCell: UICollectionViewCell {
         containerView.backgroundColor = .secondarySystemGroupedBackground
         containerView.layer.cornerRadius = 18
         containerView.layer.shadowColor = UIColor.black.cgColor
-        containerView.layer.shadowOpacity = 0.1
+        containerView.layer.shadowOpacity = 0.055
         containerView.layer.shadowOffset = CGSize(width: 0, height: 4)
-        containerView.layer.shadowRadius = 10
+        containerView.layer.shadowRadius = 7
         // The shape is set in layoutSubviews. Leaving `shadowPath` nil makes Core Animation derive
         // the shadow from the blurred alpha of the whole rendered subtree, which is why the cards
         // did not all have the same shadow: it changed shape at the image's bottom edge, and it was
@@ -311,7 +311,7 @@ final class ModelCell: UICollectionViewCell {
         imageView.clipsToBounds = true
         imageView.layer.cornerRadius = 18
         imageView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-        imageView.backgroundColor = .secondarySystemBackground
+        imageView.backgroundColor = .tertiarySystemFill
 
         gradientLayer.colors = [UIColor.clear.cgColor, UIColor.black.withAlphaComponent(0.3).cgColor]
         gradientLayer.locations = [0.7, 1.0]

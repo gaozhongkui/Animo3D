@@ -16,7 +16,7 @@ struct AssetLoadingFailureView: View {
                         Image(systemName: failure.reason == .invalid || failure.reason == .rendering
                               ? "exclamationmark.triangle" : "icloud.slash")
                             .font(.system(size: 32, weight: .medium))
-                            .foregroundStyle(BrandLoading.cyan)
+                            .foregroundStyle(BrandLoading.light)
                             .frame(width: 80, height: 80)
                             .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 24))
 
@@ -35,19 +35,8 @@ struct AssetLoadingFailureView: View {
                         VStack(spacing: 12) {
                             Button(action: onRetry) {
                                 Label("Retry", systemImage: "arrow.clockwise")
-                                    .font(.headline)
-                                    .frame(maxWidth: .infinity, minHeight: 50)
-                                    .foregroundStyle(.white)
-                                    .background(
-                                        LinearGradient(
-                                            colors: [.purple, Color(red: 0.44, green: 0.33, blue: 0.95)],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        ),
-                                        in: RoundedRectangle(cornerRadius: 16)
-                                    )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(LivoPrimaryButton())
                             .accessibilityIdentifier("assetLoadingRetry")
 
                             Button(closeTitle, action: onClose)

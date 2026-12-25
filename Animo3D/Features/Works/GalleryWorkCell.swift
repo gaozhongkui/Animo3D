@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 final class GalleryWorkCell: UICollectionViewCell {
@@ -12,19 +13,20 @@ final class GalleryWorkCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.backgroundColor = .white
-        contentView.layer.cornerRadius = 16; contentView.clipsToBounds = true
-        contentView.layer.borderWidth = 1; contentView.layer.borderColor = UIColor.systemGray6.cgColor
+        contentView.backgroundColor = UIColor(LivoTheme.charcoal)
+        contentView.layer.cornerRadius = 17
+        contentView.clipsToBounds = true
 
-        imgV.contentMode = .scaleAspectFill; imgV.translatesAutoresizingMaskIntoConstraints = false
+        imgV.contentMode = .scaleAspectFill
+        imgV.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(imgV)
 
         // Gradient overlay at the bottom to make text readable
-        infoGradient.colors = [UIColor.clear.cgColor, UIColor.black.withAlphaComponent(0.4).cgColor]
+        infoGradient.colors = [UIColor.clear.cgColor, UIColor.black.withAlphaComponent(0.8).cgColor]
         imgV.layer.addSublayer(infoGradient)
 
         durationLabel.font = .systemFont(ofSize: 10, weight: .bold)
-        durationLabel.textColor = .white
+        durationLabel.textColor = UIColor(Color.white)
         durationLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(durationLabel)
 
@@ -34,10 +36,10 @@ final class GalleryWorkCell: UICollectionViewCell {
         contentView.addSubview(dateLabel)
 
         NSLayoutConstraint.activate([
-            imgV.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 3),
-            imgV.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 3),
-            imgV.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -3),
-            imgV.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -3),
+            imgV.topAnchor.constraint(equalTo: contentView.topAnchor),
+            imgV.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            imgV.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            imgV.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
 
             durationLabel.trailingAnchor.constraint(equalTo: imgV.trailingAnchor, constant: -6),
             durationLabel.bottomAnchor.constraint(equalTo: imgV.bottomAnchor, constant: -6),
@@ -45,7 +47,7 @@ final class GalleryWorkCell: UICollectionViewCell {
             dateLabel.leadingAnchor.constraint(equalTo: imgV.leadingAnchor, constant: 6),
             dateLabel.bottomAnchor.constraint(equalTo: imgV.bottomAnchor, constant: -6)
         ])
-        imgV.layer.cornerRadius = 13; imgV.clipsToBounds = true
+        imgV.clipsToBounds = true
     }
 
     override func layoutSubviews() {
